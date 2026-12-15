@@ -7,12 +7,11 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. The application remains in `SLMproject/`;
-the root commands forward to it. `npm install` also installs its dependencies.
+Open the local URL printed by Vite.
 
-Other commands available from the root are `npm test`, `npm run typecheck`,
-`npm run build`, `npm run preview`, and `npm run format`. The existing commands
-and VS Code tasks in `SLMproject/` continue to work.
+Other commands are `npm test`, `npm run typecheck`, `npm run build`,
+`npm run preview`, and `npm run format`. The same actions are available as
+VS Code tasks (Terminal > Run Task > `SLM: ...`).
 
 The AVL report uses demo data and is not connected to Pantavanij. Its KPI
 counts summarize the filtered table rows (one row per AVL, supplier and category);

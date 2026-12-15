@@ -6,7 +6,7 @@ Supplier Lifecycle Management front-end (React 19 + Vite + TypeScript + Tailwind
 
 - Terminal > Run Task > `SLM: dev server`, or Run and Debug > `SLM: Chrome (dev)`. Served at http://localhost:5173/.
 - Task `SLM: test` runs `npm test` (node:test), `SLM: typecheck` runs `npx tsc --noEmit`.
-- Commands run in `SLMproject/`; the workspace root is the parent folder.
+- Commands run from the repository root.
 
 ## Structure
 
