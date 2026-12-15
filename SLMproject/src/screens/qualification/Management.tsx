@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import type { Actor } from '../../qsl/types';
 import { listManagement, type ManagementView, type NextAction, type QslRow } from '../../qsl/services/queries';
 import { useQslQuery } from '../../qsl/useQsl';
+import { useNavigation } from '../../NavigationContext';
 import ExportButton from '../../components/ExportButton';
-import { Badge, Button, Card, Checkbox, EmptyState, HeadRow, SearchInput, SegmentedControl, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, HeadRow, SearchInput, Tabs, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
 import { ResultBadge, formatDate, statusTone } from './shared';
 
 const actionLabel: Record<Exclude<NextAction, null>, string> = {
@@ -22,7 +23,8 @@ export function ManagementTab({ actor, onOpen, onContinue, actions }: { actor: A
   const isSupplier = actor.role === 'Supplier';
   const [view, setView] = useState<ManagementView>('open');
   const [mine, setMine] = useState(false);
-  const [search, setSearch] = useState('');
+  const { focusSupplierId } = useNavigation();
+  const [search, setSearch] = useState(focusSupplierId ?? '');
   const effective: ManagementView = isSupplier ? 'all' : view;
   const query = useQslQuery(() => listManagement(actor, effective, search), [actor.id, effective, search]);
   const counts = query.data?.counts;
@@ -31,11 +33,11 @@ export function ManagementTab({ actor, onOpen, onContinue, actions }: { actor: A
 
   return (
     <div className="space-y-4">
+      {!isSupplier && (
+        <Tabs<ManagementView> label="Assessment stage" value={view} onChange={setView}
+          items={stageItems.map(item => ({ value: item.value, label: `${item.label}${counts ? ` (${item.count === 'open' ? total : counts[item.count!]})` : ''}` }))} />
+      )}
       <Toolbar actions={<><ExportButton filename="slm-qualification-list" columns={['No.', 'Supplier ID', 'Supplier', 'Category', 'Scope', 'Round', 'Status', 'Owner', 'Due']} rows={rows.map(row => [row.qslNo, row.supplierId, row.supplierName, row.category, row.scope, row.roundLabel, row.statusLabel, row.owner, row.dueDate])} />{actions}</>}>
-        {!isSupplier && (
-          <SegmentedControl<ManagementView> label="Assessment stage" value={view} onChange={setView}
-            items={stageItems.map(item => ({ value: item.value, label: `${item.label}${counts ? ` (${item.count === 'open' ? total : counts[item.count!]})` : ''}` }))} />
-        )}
         <SearchInput placeholder="Search no., supplier, category" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search assessments" />
         {!isSupplier && <label className="flex items-center gap-2 text-caption text-ink-soft"><Checkbox checked={mine} onChange={event => setMine(event.target.checked)} />My tasks only</label>}
       </Toolbar>
@@ -56,7 +58,7 @@ export function ManagementTab({ actor, onOpen, onContinue, actions }: { actor: A
                   <Td>
                     <div className="flex gap-1.5">
                       {row.nextAction && <Button size="xs" variant="primary" onClick={() => onContinue(row.id, row.nextAction!)}>{actionLabel[row.nextAction]}</Button>}
-                      <Button size="xs" variant="link" onClick={() => onOpen(row.id)}>Details</Button>
+                      <Button size="xs" variant="link" onClick={() => onOpen(row.id)}>View</Button>
                     </div>
                   </Td>
                 </Tr>

@@ -107,7 +107,7 @@ export function OverviewTab({ actor, onGo, onProfile }: { actor: Actor; onGo: (s
                   <Td><StandingBadge standing={row.standing} /></Td>
                   <Td>
                     <div className="flex flex-wrap gap-1.5">
-                      <Button size="xs" variant="link" onClick={() => setDetailRow(row)}>Details</Button>
+                      <Button size="xs" variant="link" onClick={() => setDetailRow(row)}>View</Button>
                       {canManage && row.standing !== 'Withdrawn' && <Button size="xs" variant="link-muted" onClick={() => setScopeRow(row)}>Scope</Button>}
                     </div>
                   </Td>

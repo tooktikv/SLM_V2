@@ -4,7 +4,7 @@ import { can } from '../../qsl/rbac';
 import { listRequalification, type NextAction } from '../../qsl/services/queries';
 import { useQslQuery } from '../../qsl/useQsl';
 import ExportButton from '../../components/ExportButton';
-import { Badge, Button, Card, EmptyState, HeadRow, SegmentedControl, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, HeadRow, Tabs, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
 import { ValidityBadge, formatDate, statusTone } from './shared';
 
 type View = 'due' | 'reassessment';
@@ -23,13 +23,13 @@ export function RequalificationTab({ actor, onOpen, onContinue, onStart }: {
 
   return (
     <div className="space-y-4">
+      <Tabs<View> label="Requalification" value={view} onChange={setView} items={[
+        { value: 'due', label: `Expiring / expired${data ? ` (${data.due.length})` : ''}` },
+        { value: 'reassessment', label: `Requalification requests${data ? ` (${data.reassessment.length})` : ''}` },
+      ]} />
       <Toolbar actions={view === 'due'
         ? <ExportButton filename="slm-requalification-due" columns={['No.', 'Supplier', 'Category', 'Scope', 'Qualification expiry', 'Days left', 'Validity']} rows={(data?.due ?? []).map(row => [row.qslNo, row.supplierName, row.category, row.scope, row.expiryDate, row.daysLeft, row.validity])} />
         : <ExportButton filename="slm-requalification-requests" columns={['Request ID', 'Supplier', 'Category', 'Scope', 'Previous round', 'Reason', 'Status', 'Due']} rows={(data?.reassessment ?? []).map(row => [row.qslNo, row.supplierName, row.category, row.scope, row.previousNo, row.reason, row.statusLabel, row.dueDate])} />}>
-        <SegmentedControl<View> label="Requalification" value={view} onChange={setView} items={[
-          { value: 'due', label: `Expiring / expired${data ? ` (${data.due.length})` : ''}` },
-          { value: 'reassessment', label: `Requalification requests${data ? ` (${data.reassessment.length})` : ''}` },
-        ]} />
         {data && <span className="text-caption text-ink-muted">{`Reminder ${data.reminderDays} days before the qualification expires`}</span>}
       </Toolbar>
       <Card className="overflow-hidden">
@@ -47,7 +47,7 @@ export function RequalificationTab({ actor, onOpen, onContinue, onStart }: {
                   <Td>
                     <div className="flex flex-wrap gap-1.5">
                       {canStart && !row.reassessing && <Button size="xs" variant="primary" onClick={() => onStart(row.id)}>Request requalification</Button>}
-                      <Button size="xs" variant="link" onClick={() => onOpen(row.id)}>Details</Button>
+                      <Button size="xs" variant="link" onClick={() => onOpen(row.id)}>View</Button>
                     </div>
                   </Td>
                 </Tr>
@@ -62,7 +62,7 @@ export function RequalificationTab({ actor, onOpen, onContinue, onStart }: {
                   <Td className="font-mono text-caption">{row.previousNo}</Td><Td className="max-w-56 text-caption text-ink-soft">{row.reason || '—'}</Td>
                   <Td><Badge tone={statusTone[row.status]} small dot>{row.statusLabel}</Badge></Td>
                   <Td className={row.overdue ? 'text-danger-700' : undefined}>{formatDate(row.dueDate)}</Td>
-                  <Td><div className="flex gap-1.5">{row.nextAction && <Button size="xs" variant="primary" onClick={() => onContinue(row.id, row.nextAction!)}>Continue</Button>}<Button size="xs" variant="link" onClick={() => onOpen(row.id)}>Details</Button></div></Td>
+                  <Td><div className="flex gap-1.5">{row.nextAction && <Button size="xs" variant="primary" onClick={() => onContinue(row.id, row.nextAction!)}>Continue</Button>}<Button size="xs" variant="link" onClick={() => onOpen(row.id)}>View</Button></div></Td>
                 </Tr>
               ))}</tbody>
             </Table>

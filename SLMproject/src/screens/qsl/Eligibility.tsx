@@ -3,7 +3,7 @@ import type { Actor } from '../../qsl/types';
 import { can } from '../../qsl/rbac';
 import { listEligibility, listQslActivity, type EligibilityRow } from '../../qsl/services/qslRegister';
 import { useQslQuery } from '../../qsl/useQsl';
-import { Badge, Button, Callout, Card, EmptyState, HeadRow, KpiCard, KpiGrid, SearchInput, SegmentedControl, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
+import { Badge, Button, Callout, Card, EmptyState, HeadRow, KpiCard, KpiGrid, SearchInput, Tabs, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
 import { EligibilityBadge, formatDate } from '../qualification/shared';
 
 type View = 'check' | 'pending' | 'history';
@@ -58,12 +58,12 @@ export function EligibilityTab({ actor, onGo }: { actor: Actor; onGo: (section: 
         <KpiCard label="Published" value={data?.counts.published ?? '—'} tone="success" note="Already on the QSL" />
         <KpiCard label="Pending requirements" value={data?.counts.pending ?? '—'} tone="warning" note="Qualification / capability in progress" />
       </KpiGrid>
-      <Toolbar>
-        <SegmentedControl<View> label="Eligibility view" value={view} onChange={setView} items={[
+      <Tabs<View> label="Eligibility view" value={view} onChange={setView} items={[
           { value: 'check', label: `Eligibility check${data ? ` (${rows.length})` : ''}` },
           { value: 'pending', label: `Pending requirements${data ? ` (${pending.length})` : ''}` },
           { value: 'history', label: 'Check history' },
         ]} />
+      <Toolbar>
         <SearchInput placeholder="Search supplier, category, no." value={search} onChange={event => setSearch(event.target.value)} aria-label="Search eligibility" />
       </Toolbar>
       <Card className="overflow-hidden">

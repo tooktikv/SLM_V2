@@ -1,14 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import Header from '../components/Header';
-import ComplianceTracker from '../components/ComplianceTracker';
-import StatusBadge from '../components/StatusBadge';
 import { Supplier } from '../data/suppliers';
+import { listCars, useCars } from '../data/cars';
+import { SqmLink, SqmStageBadge } from '../components/Sqm';
 import { useNavigation } from '../NavigationContext';
-import { getCurrentActor } from '../qsl/actors';
+import { demoRows } from '../avl/demo';
+import { canViewAvl, visibleAvlRows } from '../avl/report';
+import { demoActors, getCurrentActor } from '../qsl/actors';
+import { getRevision as getConfigRevision, subscribe as subscribeConfig } from '../config';
+import { useT } from '../i18n';
 import { useQslQuery } from '../qsl/useQsl';
 import { getSupplierQualification } from '../qsl/services/queries';
 import { ResultBadge, StandingBadge, formatDate } from './qualification/shared';
-import { getSupplierLink } from '../integration';
 import { useIntegrationRevision } from '../integration/useIntegration';
 import { getSourcing } from '../sourcing';
 import { useSourcingRevision } from '../sourcing/useSourcing';
@@ -16,44 +19,16 @@ import SourcingModal from './sourcing/SourcingModal';
 import { StageBadge } from './sourcing/shared';
 import ContactsTab from './supplier360/ContactsTab';
 import DocumentsTab from './supplier360/DocumentsTab';
-import CompanyInformation from '../components/CompanyInformation';
-import { supplierProfiles } from '../data/contacts';
-import { Avatar, BackLink, Badge, Button, Card, CardBody, CardHeader, DetailGrid, EmptyState, Eyebrow, Grid, HeadRow, KpiGrid, Page, PageBody, PageScroll, ProgressBar, Stepper, Table, TableContainer, Tabs, Td, Tr, cx, toneFill, type StepState, type Tone } from '../components/ui';
+import RiskTab from './supplier360/RiskTab';
+import OverviewTab from './supplier360/OverviewTab';
+import EnsureSupply from './supplier360/EnsureSupply';
+import { lifecycleOf } from './supplier360/lifecycle';
+import { activityFor } from './supplier360/overview';
+import { useTasksRevision } from '../tasks/useTasks';
+import { riskScoreOf } from '../data/riskProfile';
+import { Avatar, BackLink, Badge, Button, Card, CardBody, CardHeader, DetailGrid, EmptyState, Eyebrow, Grid, HeadRow, Modal, Page, PageBody, PageScroll, Table, TableContainer, Tabs, Td, Tr, cx, type Tone } from '../components/ui';
 
-const tabs = ['Overview', 'Profile', 'Contacts', 'Capabilities', 'Qualification', 'Risk', 'Performance', 'Documents', 'Compliance', 'Audit', 'CAR', 'Activities'];
-
-const lifecycleStages = ['Registered', 'Onboarded', 'Qualified', 'Approved', 'Active'];
-
-const lifecycleDates: Record<string, Record<string, string>> = {
-  'SUP-0012': { Registered: 'Jan 12, 2021', Onboarded: 'Feb 3, 2021', Qualified: 'Mar 15, 2021', Approved: 'Apr 1, 2021', Active: 'Since Apr 1, 2021' },
-};
-
-const requalificationHint = 'Optional step for suppliers that must be re-verified, for example after an expired certificate, a risk change or a scheduled reassessment. Locked until a requalification is requested.';
-
-// Checks that run while a supplier is Active, not sequential stages.
-const ongoingMonitoring = ['Risk review · Sep 2, 2024', 'Performance review · Aug 20, 2024', 'Audit · 3 open findings', 'CAR · 2 open'];
-
-function lifecycleFor(supplier: Supplier): { label: string; caption: string; state: StepState; hint?: string }[] {
-  const qualification = supplier.qualificationStatus || supplier.qual;
-  const needsRequalification = supplier.status === 'Active' && (qualification === 'Pending' || qualification === 'Expired');
-  const current = supplier.status === 'Draft' ? 0 : supplier.status === 'Pending' || supplier.status === 'Rejected' ? 2 : lifecycleStages.length;
-  const dates = lifecycleDates[supplier.id] ?? {};
-  const stages = lifecycleStages.map((stage, index) => {
-    const state: StepState = index < current ? 'done' : index === current ? 'active' : 'todo';
-    const fallback = state === 'done' ? 'Completed' : state === 'active' ? (supplier.status === 'Rejected' ? 'Not passed' : 'In progress') : 'Not started';
-    return { label: stage, caption: dates[stage] ?? fallback, state };
-  });
-  return [...stages, { label: 'Requalification', caption: needsRequalification ? 'Required' : 'Not required', state: 'locked', hint: requalificationHint }];
-}
-
-const activities = [
-  { date: 'Sep 2, 2024', event: 'Risk score updated after financial review', area: 'Risk' },
-  { date: 'Aug 20, 2024', event: 'Q2 performance review submitted', area: 'Performance' },
-  { date: 'Jul 1, 2024', event: 'CAR-2024-118 issued for a quality defect', area: 'CAR' },
-  { date: 'May 15, 2024', event: 'Annual requalification assessment started', area: 'Qualification' },
-  { date: 'Mar 10, 2024', event: 'Supply continuity review completed', area: 'Relationship' },
-  { date: 'Jan 12, 2024', event: 'ISO 9001 certificate renewed', area: 'Document' },
-];
+const tabs = ['Overview', 'Contacts', 'Capabilities', 'Qualification', 'Risk', 'Performance', 'Documents', 'Audit', 'CAR', 'Activities'];
 
 const badgeColumns = ['Result', 'Status', 'Decision', 'Verification', 'Rating', 'Severity', 'CAP'];
 const cellTones: Record<string, Tone> = {
@@ -63,28 +38,16 @@ const cellTones: Record<string, Tone> = {
   'Under review': 'info', 'In progress': 'info', 'CAR raised': 'info', Open: 'info',
 };
 
-function riskBadgeTone(risk: string): Tone {
-  return risk === 'Critical' || risk === 'High Risk' ? 'danger' : risk === 'Medium Risk' ? 'warning' : 'success';
-}
+// A labelled cell in the header status strip.
+const Tag = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-28"><div className="mb-1 text-caption text-ink-muted">{label}</div><div className="text-body font-medium text-ink">{children}</div></div>
+);
 
 function SectionCard({ title, action, onAction, children, className = '' }: { title: string; action?: string; onAction?: () => void; children: ReactNode; className?: string }) {
   return (
     <Card className={className}>
       <CardHeader title={title} actions={action && <Button variant="link" onClick={onAction}>{action}</Button>} />
       <CardBody>{children}</CardBody>
-    </Card>
-  );
-}
-
-function ScoreCard({ label, value, tone, note }: { label: string; value: string; tone: Tone; note: string }) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="text-caption font-medium text-ink-muted">{label}</div>
-        <span aria-hidden="true" className={cx('mt-1 h-2 w-2 shrink-0 rounded-full', toneFill[tone])} />
-      </div>
-      <div className="mt-1.5 text-2xl font-semibold tracking-tight text-ink">{value}</div>
-      <div className="mt-1 text-caption text-ink-muted">{note}</div>
     </Card>
   );
 }
@@ -112,176 +75,38 @@ function SimpleTable({ columns, rows }: { columns: string[]; rows: string[][] })
 
 export default function Supplier360({ supplier, initialTab, onBack }: { supplier: Supplier; initialTab?: string; onBack: () => void }) {
   const [tab, setTab] = useState(initialTab && tabs.includes(initialTab) ? initialTab : 'Overview');
-  const { navigate } = useNavigation();
+  const { navigate, role } = useNavigation();
+  const t = useT();
+  useCars();
+  useSyncExternalStore(subscribeConfig, getConfigRevision);
   const qualificationData = useQslQuery(() => getSupplierQualification(getCurrentActor(), supplier.id), [supplier.id]);
   useIntegrationRevision();
   useSourcingRevision();
+  useTasksRevision();
+  const avlActor = demoActors[role];
+  const showAvl = canViewAvl(avlActor);
+  const supplierAvl = showAvl ? visibleAvlRows(avlActor, demoRows).filter(row => row.supplierId === supplier.id) : [];
+  const avlBadges = [...new Map(supplierAvl.map(row => [JSON.stringify([row.category, row.result]), { category: row.category, result: row.result }])).values()];
   const [sourcingOpen, setSourcingOpen] = useState(false);
+  const [viewingKpi, setViewingKpi] = useState(false);
   const sourcing = getSourcing(supplier.id);
-  const primaryContact = supplierProfiles[supplier.id]?.contacts.find(contact => contact.type === 'Primary');
-  const externalLink = getSupplierLink(supplier.id);
   const qslItems = qualificationData.data?.items ?? [];
-  const riskValue = supplier.risk === 'Critical' ? 78 : supplier.risk === 'High Risk' ? 68 : supplier.risk === 'Medium Risk' ? 46 : 24;
-  const qualificationStatus = supplier.qualificationStatus || supplier.qual;
-  const isQualified = qualificationStatus === 'Qualified';
-  const health = supplier.perf ? Math.round((supplier.perf + (100 - riskValue) + (isQualified ? 92 : 58)) / 3) : 42;
+  const riskValue = riskScoreOf(supplier.risk);
   const initials = supplier.name.split(' ').slice(0, 2).map(word => word[0]).join('');
+  const activities = activityFor(supplier);
+  const lifecycle = lifecycleOf(supplier);
   const riskTone: Tone = supplier.risk === 'Critical' || supplier.risk === 'High Risk' ? 'danger' : supplier.risk === 'Medium Risk' ? 'warning' : 'success';
 
   const renderTab = () => {
-    if (tab === 'Overview') {
-      return (
-        <div className="space-y-5">
-          <KpiGrid cols={5}>
-            <ScoreCard label="Health score" value={`${health}/100`} tone={health >= 75 ? 'success' : 'warning'} note="Combined lifecycle health" />
-            <ScoreCard label="Risk score" value={`${riskValue}/100`} tone={riskTone} note={`${supplier.risk} · ↑ 8 this quarter`} />
-            <ScoreCard label="Performance" value={supplier.perf ? `${supplier.perf}%` : 'N/A'} tone={supplier.perf >= 80 ? 'success' : 'warning'} note="Q2 weighted score" />
-            <ScoreCard label="Qualification" value={qualificationStatus} tone={isQualified ? 'success' : 'warning'} note="Review due Dec 15, 2024" />
-            <ScoreCard label="Compliance" value="82%" tone="success" note="9 of 11 requirements valid" />
-          </KpiGrid>
-
-          <Grid cols="split5">
-            <SectionCard title="Needs attention" action="View all" onAction={() => setTab('Activities')} className="xl:col-span-3">
-              <div className="space-y-2">
-                {[
-                  ['Critical', 'Financial risk increased after the latest credit review', 'Review assessment', 'Risk'],
-                  ['High', 'ISO 14001 certificate expires in 83 days', 'Request renewal', 'Compliance'],
-                  ['Medium', 'CAR-2024-118 is 5 days overdue', 'Follow up', 'CAR'],
-                ].map(item => (
-                  <div key={item[1]} className="flex flex-wrap items-center gap-3 rounded-control bg-canvas p-3">
-                    <span aria-hidden="true" className={cx('h-8 w-1 shrink-0 rounded-full', item[0] === 'Critical' ? 'bg-danger-500' : item[0] === 'High' ? 'bg-warning-600' : 'bg-warning-500')} />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-caption font-semibold text-ink">{item[0]}</div>
-                      <div className="mt-0.5 text-caption text-ink-muted">{item[1]}</div>
-                    </div>
-                    <Button variant="link" onClick={() => setTab(item[3])}>{item[2]} →</Button>
-                  </div>
-                ))}
-              </div>
-            </SectionCard>
-            <SectionCard title="Open work" action="Manage tasks" onAction={() => navigate('tasks')} className="xl:col-span-2">
-              <div className="space-y-3">
-                {[
-                  ['Open CAR', '2', '1 overdue'],
-                  ['Audit findings', '3', 'Due this month'],
-                  ['Missing documents', '2', 'Supplier notified'],
-                  ['Capability requests', '2', 'External verification'],
-                ].map(item => (
-                  <div key={item[0]} className="flex items-center justify-between border-b border-line-subtle pb-3 last:border-0 last:pb-0">
-                    <div>
-                      <div className="text-body font-medium text-ink-soft">{item[0]}</div>
-                      <div className="mt-0.5 text-caption text-ink-muted">{item[2]}</div>
-                    </div>
-                    <div className="text-lg font-semibold tabular-nums text-ink">{item[1]}</div>
-                  </div>
-                ))}
-              </div>
-            </SectionCard>
-          </Grid>
-
-          <SectionCard title="Supplier lifecycle" action="View complete history" onAction={() => setTab('Activities')}>
-            <Stepper steps={lifecycleFor(supplier)} />
-            {supplier.status === 'Active' && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-subtle pt-4">
-                <Eyebrow className="shrink-0">Ongoing while active</Eyebrow>
-                {ongoingMonitoring.map(item => <Badge key={item} small>{item}</Badge>)}
-              </div>
-            )}
-            <p className="mt-3 text-caption text-ink-muted">Active is the end of the main flow. Requalification is an optional follow-up step that stays locked until a supplier must be re-verified.</p>
-          </SectionCard>
-
-          <Grid cols="split5">
-            <SectionCard title="Digital passport" action="Open profile" onAction={() => setTab('Profile')} className="xl:col-span-2">
-              <DetailGrid items={[
-                { label: 'Legal name', value: supplier.name.replace('Ltd', 'GmbH') },
-                { label: 'Registration', value: `${supplier.country.slice(0, 2).toUpperCase()}-2018-04532` },
-                { label: 'Category', value: supplier.category },
-                { label: 'Country', value: supplier.country },
-                { label: 'Tier', value: 'Tier 1 · Strategic' },
-                { label: 'Owner', value: supplier.owner },
-              ]} />
-            </SectionCard>
-            <SectionCard title="Recent activity" action="View activity log" onAction={() => setTab('Activities')} className="xl:col-span-3">
-              <ul className="space-y-3">
-                {activities.slice(0, 4).map(activity => (
-                  <li key={activity.date + activity.event} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <div className="w-24 text-caption text-ink-muted">{activity.date}</div>
-                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
-                    <div className="min-w-0 flex-1 text-body text-ink-soft">{activity.event}</div>
-                    <Badge small>{activity.area}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </SectionCard>
-          </Grid>
-        </div>
-      );
-    }
+    if (tab === 'Overview') return <OverviewTab supplier={supplier} onOpenTab={setTab} />;
 
     if (tab === 'Contacts') return <ContactsTab supplier={supplier} />;
-
-    if (tab === 'Profile') return (
-      <Grid cols="split3">
-        <SectionCard title="Company information" action="Edit" className="xl:col-span-2">
-          <CompanyInformation supplier={supplier} />
-        </SectionCard>
-        <div className="space-y-4">
-          <SectionCard title="Classification" action="Manage">
-            <DetailGrid items={[
-              { label: 'Category', value: supplier.category },
-              { label: 'Additional category', value: 'Facilities Services' },
-              { label: 'Tier', value: 'Tier 1' },
-              { label: 'Segment', value: 'Strategic' },
-              { label: 'Spend band', value: '€10M–€25M' },
-              { label: 'Region', value: 'EMEA' },
-              { label: 'Criticality', value: 'Business critical' },
-            ]} />
-          </SectionCard>
-          <SectionCard title="Primary contact" action="View contacts" onAction={() => setTab('Contacts')}>
-            {primaryContact ? (
-              <>
-                <div className="mb-4 flex items-center gap-3">
-                  <Avatar initials={primaryContact.name.split(' ').map(word => word[0]).join('')} size="lg" />
-                  <div><div className="text-body font-semibold text-ink">{primaryContact.name}</div><div className="text-caption text-ink-muted">{primaryContact.title}</div></div>
-                </div>
-                <div className="space-y-1.5 text-body text-ink-soft"><div>{primaryContact.email}</div><div>{primaryContact.phone}</div></div>
-              </>
-            ) : <div className="text-body text-ink-muted">No primary contact recorded</div>}
-          </SectionCard>
-        </div>
-        <SectionCard title="Banking & payment" action="Restricted · View" className="xl:col-span-2">
-          <DetailGrid items={[
-            { label: 'Payment terms', value: 'Net 45' },
-            { label: 'Currency', value: 'EUR' },
-            { label: 'Bank verification', value: 'Verified Sep 1, 2024' },
-            { label: 'ERP vendor ID', value: 'V-1004832' },
-            { label: 'External Supplier ID', value: externalLink ? <span className="font-mono">{externalLink.externalSupplierId}</span> : '—' },
-            { label: 'Master data sync', value: externalLink ? <span>{externalLink.syncStatus}{externalLink.lastSyncedAt ? ` · ${formatDate(externalLink.lastSyncedAt)}` : ''}</span> : '—' },
-          ]} />
-        </SectionCard>
-        <SectionCard title="Internal ownership" action="Reassign">
-          <DetailGrid items={[
-            { label: 'Supplier owner', value: supplier.owner },
-            { label: 'Business unit', value: 'Global Procurement' },
-            { label: 'Category manager', value: 'Sophie Chen' },
-            { label: 'Last reviewed', value: supplier.lastReview },
-          ]} />
-        </SectionCard>
-      </Grid>
-    );
 
     if (tab === 'Capabilities') {
       const current = qslItems.filter(item => item.result === 'Pass' && (item.validity === 'Valid' || item.validity === 'Expiring'));
       const skills = current.flatMap(item => item.skills.map(skill => ({ item, skill })));
       return (
         <div className="space-y-5">
-          <KpiGrid cols={4}>
-            <ScoreCard label="Certified skills" value={String(skills.length)} tone="success" note="From approved capabilities" />
-            <ScoreCard label="Product categories" value={String(new Set([supplier.category, ...qslItems.map(item => item.category)]).size)} tone="info" note="Registered and assessed" />
-            <ScoreCard label="Current qualifications" value={String(current.length)} tone="success" note="Valid or expiring" />
-            <ScoreCard label="Open assessments" value={String(qualificationData.data?.open ?? 0)} tone="warning" note="Qualification in progress" />
-          </KpiGrid>
-
           <Grid cols="split5">
             <SectionCard title="Certified skills" action="Open capability register" onAction={() => navigate('qualification', 'qualified')} className="xl:col-span-3">
               {skills.length ? (
@@ -327,68 +152,21 @@ export default function Supplier360({ supplier, initialTab, onBack }: { supplier
       );
     }
 
-    if (tab === 'Risk') return (
-      <Grid cols="split3">
-        <SectionCard title="Overall risk">
-          <div className="text-3xl font-semibold tracking-tight text-ink">{riskValue}<span className="text-base font-normal text-ink-muted">/100</span></div>
-          <div className="mt-2"><Badge tone={riskBadgeTone(supplier.risk)}>{supplier.risk}</Badge></div>
-          <div className="mt-5 text-caption text-ink-muted">Trend increased 8 points this quarter. Confidence: high.</div>
-        </SectionCard>
-        <SectionCard title="Risk drivers" action="Run assessment" onAction={() => navigate('risk', 'assessment')} className="xl:col-span-2">
-          <SimpleTable columns={['Risk domain', 'Rating', 'Trend', 'Last updated']} rows={[
-            ['Financial', 'High', 'Increasing', 'Sep 2, 2024'], ['Supply continuity', 'Medium', 'Stable', 'Aug 18, 2024'], ['Geopolitical', 'Low', 'Stable', 'Sep 1, 2024'], ['Cyber security', 'Low', 'Improving', 'Jul 28, 2024'], ['ESG', 'Medium', 'Stable', 'Aug 12, 2024'],
-          ]} />
-        </SectionCard>
-        <SectionCard title="Recommended mitigation" action="Create action" onAction={() => navigate('car', undefined, supplier.id)} className="xl:col-span-3">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {['Request updated audited financials', 'Confirm alternate production capacity', 'Increase monitoring to monthly cadence'].map((item, index) => (
-              <div key={item} className="rounded-control border border-brand-100 bg-brand-50 p-4"><div className="mb-1 text-micro font-semibold uppercase tracking-wide text-brand-700">Next best action {index + 1}</div><div className="text-body font-medium text-ink">{item}</div></div>
-            ))}
-          </div>
-        </SectionCard>
-      </Grid>
-    );
+    if (tab === 'Risk') return <RiskTab supplier={supplier} riskValue={riskValue} />;
 
     if (tab === 'Performance') return (
       <div className="space-y-5">
-        <KpiGrid cols={4}>
-          <ScoreCard label="Overall score" value={`${supplier.perf || 0}%`} tone="warning" note="↓ 4.2 vs previous quarter" />
-          <ScoreCard label="Quality" value="71%" tone="warning" note="Target 95%" />
-          <ScoreCard label="Delivery" value="58%" tone="danger" note="Target 92%" />
-          <ScoreCard label="Service" value="84%" tone="success" note="Target 85%" />
-        </KpiGrid>
-        <SectionCard title="KPI scorecard" action="Open Q2 review" onAction={() => navigate('performance')}>
+        <EnsureSupply supplier={supplier} onViewKpi={() => setViewingKpi(true)} />
+        {viewingKpi && <Modal title="KPI scorecard" eyebrow={`${supplier.name} · ${t('Demo data')}`} onClose={() => setViewingKpi(false)}>
           <SimpleTable columns={['KPI', 'Actual', 'Target', 'Trend', 'Status']} rows={[
             ['On-time delivery', '82.4%', '≥ 95%', 'Down 7.1%', 'Below target'], ['Defect rate', '2.8%', '≤ 1.0%', 'Up 0.6%', 'Below target'], ['Lead-time adherence', '89%', '≥ 90%', 'Stable', 'Near target'], ['Response time', '4.2 hrs', '≤ 8 hrs', 'Improving', 'On target'],
           ]} />
-        </SectionCard>
+          <div className="flex justify-end"><Button variant="link" onClick={() => navigate('performance')}>{t('Open Q2 review')}</Button></div>
+        </Modal>}
       </div>
     );
 
-    if (tab === 'Documents') return <DocumentsTab supplier={supplier} onOpenRegister={() => navigate('compliance', 'renewal', supplier.id)} />;
-
-    if (tab === 'Compliance') {
-      return (
-        <div className="space-y-5">
-          <Grid cols="split3">
-            <SectionCard title="Compliance coverage">
-              <div className="text-3xl font-semibold tracking-tight text-ink">82%</div>
-              <ProgressBar value={82} tone="success" size="md" label="Compliance coverage" className="mt-3" />
-              <div className="mt-3 text-caption text-ink-muted">9 valid · 1 expiring · 1 missing</div>
-            </SectionCard>
-            <SectionCard title="Requirements" action="Request update" className="xl:col-span-2">
-              <SimpleTable columns={['Requirement', 'Status', 'Owner', 'Next review']} rows={[
-                ['Code of conduct', 'Compliant', 'Legal', 'Jan 12, 2025'], ['Modern slavery declaration', 'Compliant', 'ESG', 'Mar 1, 2025'], ['Environmental policy', 'Expiring', 'ESG', 'Dec 1, 2024'], ['Conflict minerals report', 'Missing', 'Compliance', 'Overdue'],
-              ]} />
-            </SectionCard>
-          </Grid>
-          <Card className="overflow-hidden">
-            <CardHeader title="Compliance tracker" description="Contracts, audits, questionnaires, screening and sample requests" actions={<Button variant="link" onClick={() => navigate('compliance', 'overview', supplier.id)}>View in Compliance</Button>} />
-            <ComplianceTracker key={supplier.id} companyId={supplier.id} onOpenDocuments={() => setTab('Documents')} />
-          </Card>
-        </div>
-      );
-    }
+    if (tab === 'Documents') return <DocumentsTab supplier={supplier} />;
 
     if (tab === 'Audit') return (
       <Grid cols="split3">
@@ -405,16 +183,15 @@ export default function Supplier360({ supplier, initialTab, onBack }: { supplier
 
     if (tab === 'CAR') return (
       <div className="space-y-5">
-        <KpiGrid cols={4}>
-          <ScoreCard label="Open CAR" value="2" tone="info" note="Across quality and delivery" />
-          <ScoreCard label="Overdue" value="1" tone="danger" note="5 days overdue" />
-          <ScoreCard label="Pending supplier" value="1" tone="warning" note="Response requested" />
-          <ScoreCard label="Closed this year" value="6" tone="success" note="Avg. closure 18 days" />
-        </KpiGrid>
-        <SectionCard title="CAR & CAP" action="+ Create CAR" onAction={() => navigate('car', undefined, supplier.id)}>
-          <SimpleTable columns={['CAR', 'Issue', 'Severity', 'Due date', 'CAP', 'Status']} rows={[
-            ['CAR-2024-118', 'Quality defect rate above threshold', 'High', 'Sep 25, 2024', 'Approved', 'Overdue'], ['CAR-2024-087', 'Repeated delivery delays', 'Medium', 'Oct 18, 2024', 'Under review', 'Supplier response'], ['CAR-2024-041', 'Incomplete inspection records', 'Low', 'May 30, 2024', 'Approved', 'Closed'],
-          ]} />
+        <SectionCard title="CAR & CAP" action="View CAR / CAP" onAction={() => navigate('car', undefined, supplier.id)}>
+          {listCars().some(item => item.supplier === supplier.name)
+            ? <TableContainer><Table minWidth={900}>
+              <HeadRow columns={['CAR', 'Issue', 'Severity', 'Due date', 'SQM stage', 'SQM']} />
+              <tbody>{listCars().filter(item => item.supplier === supplier.name).map(item => <Tr key={item.id}>
+                <Td className="font-mono text-caption">{item.id}</Td><Td>{item.issue}</Td><Td>{item.severity}</Td><Td>{item.due}</Td><Td><SqmStageBadge stage={item.sqm.stage} /></Td><Td><SqmLink car={item} /></Td>
+              </Tr>)}</tbody>
+            </Table></TableContainer>
+            : <EmptyState title="No CAR cases for this supplier" />}
         </SectionCard>
       </div>
     );
@@ -422,12 +199,12 @@ export default function Supplier360({ supplier, initialTab, onBack }: { supplier
     return (
       <SectionCard title="Complete activity log" action="Export">
         <ul>
-          {activities.map(activity => (
-            <li key={activity.date + activity.event} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-subtle py-3 last:border-0">
+          {activities.map((activity, index) => (
+            <li key={`${activity.date}${activity.event}${index}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line-subtle py-3 last:border-0">
               <div className="w-24 text-caption text-ink-muted">{activity.date}</div>
               <Avatar initials={activity.area.slice(0, 2).toUpperCase()} />
               <div className="min-w-0 flex-1"><div className="text-body font-medium text-ink">{activity.event}</div><div className="mt-0.5 text-caption text-ink-muted">{`Updated by System · ${activity.area}`}</div></div>
-              <Button variant="link">View details</Button>
+              <Button variant="link">View</Button>
             </li>
           ))}
         </ul>
@@ -441,37 +218,32 @@ export default function Supplier360({ supplier, initialTab, onBack }: { supplier
       <PageScroll>
         <div className="border-b border-line bg-surface px-4 pt-4 md:px-6">
           <BackLink onClick={onBack}>Back to supplier directory</BackLink>
-          <div className="mb-4 mt-3 flex flex-wrap items-start justify-between gap-4">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <Avatar initials={initials} size="xl" shape="square" />
-              <div>
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <div className="text-lg font-semibold text-ink">{supplier.name}</div>
-                  <StatusBadge status={supplier.status} />
-                  <Badge tone={riskTone}>{supplier.risk}</Badge>
-                  {sourcing && <StageBadge stage={sourcing.stage} />}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <div className="text-xl font-semibold text-ink">{supplier.name}</div>
+                  <span className="rounded-control bg-sunken px-2 py-0.5 font-mono text-caption text-ink-muted">{supplier.id}</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-muted">
-                  <span className="font-mono">{supplier.id}</span><span>{supplier.category} · {supplier.country}</span><span>Owner: {supplier.owner}</span><span>Tier 1 Strategic</span>
-                </div>
+                <div className="mt-1 text-caption text-ink-muted">{supplier.category} · {supplier.country}</div>
               </div>
             </div>
-            <div className="flex gap-2">
-              <Button size="md" onClick={() => setSourcingOpen(true)}>{sourcing ? 'Manage sourcing' : 'Add to sourcing'}</Button>
-              <Button size="md">Edit profile</Button>
-            </div>
+            <Button size="md" onClick={() => setSourcingOpen(true)}>{sourcing ? 'Manage sourcing' : 'Add to sourcing'}</Button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-10 gap-y-3 border-t border-line-subtle py-3">
+            <Tag label="Lifecycle"><Badge tone={lifecycle.tone} dot>{lifecycle.label}</Badge></Tag>
+            {showAvl && <Tag label="AVL assessment (demo)"><div className="flex flex-wrap gap-1">{avlBadges.length ? avlBadges.map(({ category, result }) => <Badge key={JSON.stringify([category, result])} tone={result === 'Pass' ? 'success' : result === 'Fail' ? 'danger' : 'neutral'}>{t(category)} · {t(result ?? 'No result')}</Badge>) : <Badge>No AVL records</Badge>}</div></Tag>}
+            <Tag label="Risk"><Badge tone={riskTone} dot>{supplier.risk}</Badge></Tag>
+            {sourcing && <Tag label="Sourcing"><StageBadge stage={sourcing.stage} /></Tag>}
+            <Tag label="Owner">{supplier.owner}</Tag>
+            {supplier.segment && <Tag label="Segment">{supplier.segment}</Tag>}
           </div>
           <Tabs label="Supplier sections" value={tab} onChange={setTab} items={tabs.map(item => ({ value: item, label: item === 'CAR' ? 'CAR & CAP' : item }))} />
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-t border-line-subtle py-2.5">
-            <Eyebrow className="shrink-0">Related modules</Eyebrow>
-            {[
-              ['Qualification', 'qualification'], ['Risk', 'risk'], ['Compliance', 'compliance'],
-              ['Performance', 'performance'], ['Audit', 'audit'], ['CAR & CAP', 'car'],
-              ['Contacts', 'relationship'],
-            ].map(([label, screen]) => <Button key={screen} size="xs" onClick={() => navigate(screen as 'qualification' | 'risk' | 'compliance' | 'performance' | 'audit' | 'car' | 'relationship', undefined, ['compliance', 'car', 'relationship'].includes(screen) ? supplier.id : undefined)}>{label}</Button>)}
-          </div>
         </div>
-        <PageBody>{renderTab()}</PageBody>
+        <PageBody>
+        {renderTab()}
+      </PageBody>
       </PageScroll>
       {sourcingOpen && <SourcingModal supplier={supplier} onClose={() => setSourcingOpen(false)} />}
     </Page>

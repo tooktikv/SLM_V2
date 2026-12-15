@@ -1,5 +1,5 @@
 import { ADMIN_ROLES, REVIEWER_ROLES, defaultConfig } from './defaults.ts';
-import type { ConfigChange, ConfigSection, ConfigState, ListKey } from './types.ts';
+import { AVL_ROLES, type ConfigChange, type ConfigSection, type ConfigState, type ListKey } from './types.ts';
 
 export class ConfigError extends Error {
   details: string[];
@@ -141,6 +141,15 @@ const validators: { [K in ConfigSection]: Validator<K> } = {
     const errors: string[] = [];
     ADMIN_ROLES.forEach(role => { if (!next[role]) errors.push(`Role ${role} is missing`); });
     if (!next.Admin?.menus.Administration || !next.Admin?.actions.Configure) errors.push('Admin must keep access to Administration and the Configure action');
+    return errors;
+  },
+  avlAccess: next => {
+    const errors: string[] = [];
+    AVL_ROLES.forEach(role => {
+      if (!next[role]) errors.push(`Role ${role} is missing`);
+      else if (next[role].export && !next[role].view) errors.push(`${role}: AVL export requires view access`);
+    });
+    if (!next.Admin?.view || !next.Admin?.export) errors.push('Admin must keep AVL view and export access');
     return errors;
   },
 };

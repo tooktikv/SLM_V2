@@ -33,26 +33,36 @@ function stepsFor(sample: SampleRequest): { label: string; caption?: string; sta
   }));
 }
 
+export const SampleStepper = ({ sample }: { sample: SampleRequest }) => <Stepper compact steps={stepsFor(sample)} />;
+
+export function SampleHistory({ sample }: { sample: SampleRequest }) {
+  return (
+    <>
+      <ol className="space-y-2">
+        {(sample.events ?? []).map(event => (
+          <li key={`${event.date}-${event.event}`} className="flex gap-3 text-caption"><span className="w-24 shrink-0 text-ink-muted">{event.date}</span><span className="text-ink-soft">{event.event}</span></li>
+        ))}
+      </ol>
+      {sample.evaluator && <div className="mt-3 text-caption text-ink-muted">Evaluator: {sample.evaluator}</div>}
+    </>
+  );
+}
+
 // Stepper, tracking history and (unless read-only) the delivery and evaluation actions of one request.
-export function SampleProgress({ sample, supplierId, readOnly }: { sample: SampleRequest; supplierId: string; readOnly?: boolean }) {
+function SampleProgress({ sample, readOnly }: { sample: SampleRequest; readOnly?: boolean }) {
   return (
     <>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <Eyebrow className="mb-2">Progress</Eyebrow>
-          <Stepper compact steps={stepsFor(sample)} />
+          <SampleStepper sample={sample} />
         </div>
         <div className="lg:col-span-2">
-          <Eyebrow>Tracking history</Eyebrow>
-          <ol className="mt-1 space-y-1.5">
-            {(sample.events ?? []).map(event => (
-              <li key={`${event.date}-${event.event}`} className="flex gap-3 text-caption"><span className="w-24 shrink-0 text-ink-muted">{event.date}</span><span className="text-ink-soft">{event.event}</span></li>
-            ))}
-          </ol>
-          {sample.evaluator && <div className="mt-3 text-caption text-ink-muted">Evaluator: {sample.evaluator}</div>}
+          <Eyebrow className="mb-2">Tracking history</Eyebrow>
+          <SampleHistory sample={sample} />
         </div>
       </div>
-      {!readOnly && <div className="mt-5 border-t border-line-subtle pt-4"><SampleDetailPanel sample={sample} supplierId={supplierId} /></div>}
+      {!readOnly && <div className="mt-5 border-t border-line-subtle pt-4"><SampleDetailPanel sample={sample} /></div>}
     </>
   );
 }
@@ -155,7 +165,7 @@ export default function SampleRequests({ samples: initialSamples, supplierId, re
                   {isExpanded && (sample.events || sample.typeId) && (
                     <tr className="border-b border-line-subtle bg-canvas">
                       <td colSpan={11} className="px-5 py-4">
-                        {supplierId ? <SampleProgress sample={sample} supplierId={supplierId} readOnly={readOnly} /> : null}
+                        {supplierId ? <SampleProgress sample={sample} readOnly={readOnly} /> : null}
                       </td>
                     </tr>
                   )}

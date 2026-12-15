@@ -4,11 +4,11 @@ import { samplePurposes, type SamplePurpose, type SampleRequest } from '../data/
 import { getConfig } from '../config';
 import { getExternalSupplierId } from '../integration';
 import {
-  closeSample, createSampleRequest, currentBuyer, receiveSample, resendSampleRequest, sendSampleRequest, sharedSampleStatus, simulateSampleResponse, startEvaluation, submitEvaluation,
+  closeSample, createSampleRequest, currentBuyer, receiveSample, resendSampleRequest, sendSampleRequest, startEvaluation, submitEvaluation,
   type SharedSampleStatus,
 } from '../samples';
 import { cycle, isoInDays } from '../lib/demo';
-import { Badge, Button, Callout, Checkbox, DetailGrid, Eyebrow, Field, Input, Modal, Select, Textarea, type Tone } from './ui';
+import { Badge, Button, Callout, Checkbox, DetailGrid, Eyebrow, Field, Input, Modal, Select, Textarea, cx, type Tone } from './ui';
 
 export const sharedStatusTone: Record<SharedSampleStatus, Tone> = {
   Draft: 'neutral', Requested: 'neutral', 'Supplier Responding': 'info', Submitted: 'info', 'Under Evaluation': 'brand', Accepted: 'success', Failed: 'danger', Completed: 'success',
@@ -91,7 +91,7 @@ export function NewSampleModal({ supplierId: fixedSupplierId, onClose }: { suppl
 }
 
 // Delivery, supplier responses and the Buyer's evaluation for one sample request.
-export function SampleDetailPanel({ sample, supplierId }: { sample: SampleRequest; supplierId: string }) {
+export function SampleDetailPanel({ sample }: { sample: SampleRequest }) {
   const settings = getConfig('samples');
   const criteria = settings.criteria.filter(item => item.active);
   const [scores, setScores] = useState<Record<string, string>>({});
@@ -100,16 +100,14 @@ export function SampleDetailPanel({ sample, supplierId }: { sample: SampleReques
   const [comment, setComment] = useState('');
   const [notice, setNotice] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null);
   const run = (action: () => unknown, success: string) => { try { action(); setNotice({ tone: 'success', text: success }); } catch (error) { setNotice({ tone: 'danger', text: errorText(error) }); } };
-  const shared = sharedSampleStatus(sample);
   const delivery = sample.delivery;
-  const hasPortal = !!getExternalSupplierId(supplierId);
-  const canMock = hasPortal && sample.status === 'Requested' && sample.portal?.sync !== 'Draft' && sample.portal?.sync !== 'Failed';
+  const hasRequirements = !!sample.requirements?.length;
+  const hasEvaluation = sample.status === 'Under testing' || !!sample.evaluation;
 
   return (
     <div className="space-y-4">
       {notice && <Callout tone={notice.tone} title={notice.text} compact />}
       <div className="flex flex-wrap items-center gap-3">
-        <Badge tone={sharedStatusTone[shared]} small dot>{shared}</Badge>
         {sample.portal && <Badge small tone={sample.portal.sync === 'Failed' ? 'danger' : sample.portal.sync === 'Sent' ? 'success' : 'neutral'}>Supplier Portal: {sample.portal.sync === 'Sent' ? 'delivered' : sample.portal.sync === 'Failed' ? 'delivery failed' : 'not sent'}</Badge>}
         {sample.portal?.sync === 'Draft' && <Button size="xs" variant="primary" onClick={() => run(() => sendSampleRequest(currentBuyer, sample.id), 'Sent to the supplier')}>Send to supplier</Button>}
         {sample.portal?.sync === 'Failed' && <Button size="xs" onClick={() => run(() => resendSampleRequest(currentBuyer, sample.id), 'Resent to the supplier')}>Resend</Button>}
@@ -118,30 +116,20 @@ export function SampleDetailPanel({ sample, supplierId }: { sample: SampleReques
         {(sample.status === 'Approved' || sample.status === 'Conditional' || sample.status === 'Rejected') && !sample.closedAt && <Button size="xs" onClick={() => run(() => closeSample(currentBuyer, sample.id), 'Request closed')}>Close request</Button>}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <div className="space-y-4">
-          {sample.requirements && sample.requirements.length > 0 && (
-            <div><Eyebrow>Supplier requirements</Eyebrow><ul className="mt-1 list-disc pl-4 text-caption text-ink-soft">{sample.requirements.map(item => <li key={item}>{item}</li>)}</ul></div>
-          )}
-          {delivery && (
-            <div><Eyebrow className="mb-1">Delivery information</Eyebrow>
-              <DetailGrid items={[
-                { label: 'Supplier confirmed', value: delivery.confirmedAt ?? '—' }, { label: 'Carrier', value: delivery.carrier ?? '—' }, { label: 'Tracking number', value: delivery.trackingNo ?? '—' },
-                { label: 'Shipped', value: delivery.shippedAt ?? '—' }, { label: 'Expected', value: delivery.expectedAt ?? '—' }, { label: 'Received', value: delivery.receivedAt ?? '—' },
-              ]} />
-            </div>
-          )}
-          {canMock && (
-            <div className="rounded-control border border-dashed border-line p-3">
-              <Eyebrow>Mock Supplier Portal</Eyebrow>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {!delivery?.confirmedAt && <Button size="xs" onClick={() => run(() => simulateSampleResponse(sample.id, { event: 'confirmed' }), 'Supplier confirmed')}>Supplier confirms</Button>}
-                <Button size="xs" onClick={() => run(() => simulateSampleResponse(sample.id, { event: 'shipped', carrier: 'DHL', trackingNo: `TRK-${Math.floor(100000 + Math.random() * 900000)}`, expectedAt: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) }), 'Supplier shipped the sample')}>Supplier ships</Button>
-              </div>
-            </div>
-          )}
+      {delivery && (
+        <div className="rounded-control bg-canvas p-4">
+          <Eyebrow className="mb-3">Delivery information</Eyebrow>
+          <DetailGrid columns={3} items={[
+            { label: 'Supplier confirmed', value: delivery.confirmedAt ?? '—' }, { label: 'Carrier', value: delivery.carrier ?? '—' }, { label: 'Tracking number', value: delivery.trackingNo ?? '—' },
+            { label: 'Shipped', value: delivery.shippedAt ?? '—' }, { label: 'Expected', value: delivery.expectedAt ?? '—' }, { label: 'Received', value: delivery.receivedAt ?? '—' },
+          ]} />
         </div>
+      )}
 
+      <div className={cx('grid grid-cols-1 gap-5', hasRequirements && hasEvaluation && 'lg:grid-cols-2')}>
+        {hasRequirements && (
+          <div><Eyebrow>Supplier requirements</Eyebrow><ul className="mt-1 list-disc pl-4 text-caption text-ink-soft">{sample.requirements!.map(item => <li key={item}>{item}</li>)}</ul></div>
+        )}
         <div>
           {sample.status === 'Under testing' && (
             <div className="space-y-3">

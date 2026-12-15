@@ -43,13 +43,17 @@ function FilterButton({ filters, extra }: { filters: FilterState[]; extra?: Reac
     if (!open) return;
     const place = () => {
       const rect = trigger.current?.getBoundingClientRect();
-      if (rect) setPosition({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) });
+      const panelRect = panel.current?.getBoundingClientRect();
+      if (rect && panelRect) setPosition({
+        top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - panelRect.height - 8)),
+        right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - panelRect.width - 8)),
+      });
     };
     place();
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
-  }, [open]);
+  }, [open, extra]);
 
   useEffect(() => {
     if (!open) return;
@@ -79,7 +83,7 @@ function FilterButton({ filters, extra }: { filters: FilterState[]; extra?: Reac
         {count > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-micro font-semibold text-white">{count}</span>}
       </button>
       {open && createPortal(
-        <div ref={panel} role="dialog" aria-label={t('Filter')} style={{ top: position.top, right: position.right }} className="fixed z-[60] w-[30rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-card border border-line bg-surface shadow-lg">
+        <div ref={panel} role="dialog" aria-label={t('Filter')} style={{ top: position.top, right: position.right }} className="fixed z-[60] max-h-[calc(100vh-1rem)] w-[30rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-card border border-line bg-surface shadow-lg">
           <div className="flex items-center gap-2 border-b border-line-subtle px-4 py-3">
             <FilterIcon className="h-4 w-4 text-brand-600" />
             <span className="text-body font-semibold text-ink">{t('Filter')}</span>

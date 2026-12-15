@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LIST_LABELS, getConfig, updateConfig } from '../../config';
 import type { ListKey } from '../../config';
-import { SegmentedControl } from '../../components/ui';
+import { Tabs } from '../../components/ui';
 import { ListEditor, NoticeBox, useAction, useConfigRevision } from './shared';
 
 const KEYS: ListKey[] = ['supplierTypes', 'productCategories', 'industryCategories', 'regions', 'certificateTypes', 'supplierStatuses'];
@@ -15,7 +15,7 @@ export default function MasterDataSettings() {
 
   return (
     <div className="max-w-3xl space-y-4">
-      <SegmentedControl<ListKey> label="Master data list" value={key} onChange={next => { setKey(next); clear(); }} items={KEYS.map(item => ({ value: item, label: LIST_LABELS[item] }))} />
+      <Tabs<ListKey> label="Master data list" value={key} onChange={next => { setKey(next); clear(); }} items={KEYS.map(item => ({ value: item, label: LIST_LABELS[item] }))} />
       <NoticeBox notice={notice} />
       <ListEditor key={key} title={LIST_LABELS[key]} description={key === 'supplierStatuses' ? 'Existing status values are system values and are mapped to the shared statuses, never replaced' : 'Inactive values stay on existing records but cannot be chosen for new ones'}
         items={drafts[key]} onChange={items => setDrafts(current => ({ ...current, [key]: items }))}

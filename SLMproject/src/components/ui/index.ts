@@ -1,7 +1,7 @@
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Card, CardBody, CardHeader, Grid, KpiCard, KpiGrid } from './Card';
-export { ColumnChart } from './Chart';
+export { ColumnChart, RadarChart } from './Chart';
 export { Callout, EmptyState, Modal, ProgressBar } from './Feedback';
 export { Checkbox, Field, FileDrop, Input, MultiSelect, SearchInput, Select, Textarea } from './Form';
 export { Avatar, BackLink, DetailGrid, Eyebrow, Page, PageBody, PageContent, PageScroll, SegmentedControl, Stepper, Tabs, type StepState } from './Layout';

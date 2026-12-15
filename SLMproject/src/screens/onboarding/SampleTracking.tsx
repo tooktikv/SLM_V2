@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { sharedStatusTone, NewSampleModal } from '../../components/SampleActions';
+import { sharedStatusTone, NewSampleModal, SampleDetailPanel } from '../../components/SampleActions';
 import ExportButton from '../../components/ExportButton';
-import { SampleProgress, sampleStatusTone } from '../../components/SampleRequests';
+import { SampleHistory, SampleStepper, sampleStatusTone } from '../../components/SampleRequests';
 import { getConfig } from '../../config';
 import { onboardingCompanies } from '../../data/onboarding';
 import { isSampleOpen, sampleRequests, sampleStatuses, type SampleRequest, type SampleStatus } from '../../data/samples';
@@ -9,14 +9,14 @@ import { suppliers } from '../../data/suppliers';
 import { sampleListFor, sharedSampleStatus } from '../../samples';
 import { useSamplesRevision } from '../../samples/useSamples';
 import { useNavigation } from '../../NavigationContext';
-import { BackLink, Badge, Button, Card, CardHeader, DetailGrid, EmptyState, HeadRow, KpiCard, KpiGrid, SearchInput, Select, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
+import { BackLink, Badge, Button, Card, CardBody, CardHeader, DetailGrid, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, SearchInput, Select, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
 
 type Row = SampleRequest & { supplierId: string; supplierName: string };
 const supplierName = (id: string) => suppliers.find(item => item.id === id)?.name ?? onboardingCompanies.find(item => item.id === id)?.name ?? id;
 
 // Request page: the request details with tracking and actions; the supplier profile is opened from here.
 function SampleRequestPage({ row, onBack }: { row: Row; onBack: () => void }) {
-  const { openSupplier } = useNavigation();
+  const { navigate, openSupplier } = useNavigation();
   const supplier = suppliers.find(item => item.id === row.supplierId);
   const type = getConfig('samples').requestTypes.find(item => item.id === row.typeId);
   const shared = sharedSampleStatus(row);
@@ -28,23 +28,40 @@ function SampleRequestPage({ row, onBack }: { row: Row; onBack: () => void }) {
         <CardHeader
           title={`Sample request ${row.id}`}
           description={`${row.supplierName} · ${row.supplierId}`}
-          actions={<Button disabled={!supplier} onClick={() => supplier && openSupplier(supplier, 'Compliance')}>{supplier ? 'Open supplier profile' : 'Not in master'}</Button>}
+          actions={<>
+            {onboardingCompanies.some(item => item.id === row.supplierId) && <Button onClick={() => navigate('onboarding', 'register', row.supplierId)}>Open onboarding</Button>}
+            <Button disabled={!supplier} onClick={() => supplier && openSupplier(supplier, 'Documents')}>{supplier ? 'Open supplier profile' : 'Not in master'}</Button>
+          </>}
         />
-        <div className="space-y-5 p-5">
+        <CardBody className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={sampleStatusTone[row.status]} dot>{row.status}</Badge>
             <Badge tone={sharedStatusTone[shared]} small>{shared}</Badge>
           </div>
-          <DetailGrid items={[
-            { label: 'Supplier', value: `${row.supplierName} (${row.supplierId})` }, { label: 'Request type', value: type?.name ?? '—' },
-            { label: 'Product', value: row.product }, { label: 'Purpose', value: row.purpose },
-            { label: 'Specification', value: row.spec }, { label: 'Quantity', value: row.qty },
-            { label: 'Requested by', value: `${row.requester} · ${row.department}` }, { label: 'Requested', value: row.requested },
-            { label: 'Required by', value: row.required },
+          <DetailGrid columns={3} items={[
+            { label: 'Product', value: row.product }, { label: 'Specification', value: row.spec }, { label: 'Quantity', value: row.qty },
+            { label: 'Request type', value: type?.name ?? '—' }, { label: 'Purpose', value: row.purpose }, { label: 'Requested by', value: `${row.requester} · ${row.department}` },
+            { label: 'Requested', value: row.requested }, { label: 'Required by', value: row.required },
           ]} />
-          <div className="border-t border-line-subtle pt-5"><SampleProgress sample={row} supplierId={row.supplierId} /></div>
-        </div>
+        </CardBody>
       </Card>
+
+      <Grid cols="split3">
+        <div className="space-y-4 xl:col-span-2">
+          <Card>
+            <CardHeader title="Progress" />
+            <CardBody><SampleStepper sample={row} /></CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Delivery and evaluation" />
+            <CardBody><SampleDetailPanel sample={row} /></CardBody>
+          </Card>
+        </div>
+        <Card>
+          <CardHeader title="Tracking history" />
+          <CardBody><SampleHistory sample={row} /></CardBody>
+        </Card>
+      </Grid>
     </div>
   );
 }
@@ -54,7 +71,8 @@ export default function SampleTracking() {
   useSamplesRevision();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<SampleStatus | ''>('');
-  const [supplierId, setSupplierId] = useState('');
+  const { focusSupplierId } = useNavigation();
+  const [supplierId, setSupplierId] = useState(focusSupplierId && focusSupplierId in sampleRequests ? focusSupplierId : '');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const supplierIds = Object.keys(sampleRequests);

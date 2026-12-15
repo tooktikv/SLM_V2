@@ -2,11 +2,13 @@ import { useState } from 'react';
 import Header from '../components/Header';
 import StatusBadge from '../components/StatusBadge';
 import ExportButton from '../components/ExportButton';
+import { NewTaskModal } from '../components/NewTaskModal';
 import { CheckIcon } from '../components/icons';
 import { Supplier, suppliers } from '../data/suppliers';
-import { getSourcing, sourcingStages } from '../sourcing';
+import { currentSourcingUser, getSourcing, sourcingStages } from '../sourcing';
 import { useSourcingRevision } from '../sourcing/useSourcing';
-import { Badge, Button, Card, CellStack, Checkbox, EmptyState, HeadRow, KpiCard, KpiGrid, Page, PageContent, Pagination, ProgressBar, SearchInput, Select, Table, TableContainer, Tabs, Td, Th, Toolbar, Tr, type Tone } from '../components/ui';
+import { getTask } from '../tasks';
+import { Badge, Button, Callout, Card, CellStack, EmptyState, HeadRow, KpiCard, KpiGrid, Page, PageContent, Pagination, ProgressBar, SearchInput, Select, Table, TableContainer, Tabs, Td, Toolbar, Tr, type Tone } from '../components/ui';
 import { buyerOf } from './dashboard/shared';
 import SourcingDashboard from './sourcing/SourcingDashboard';
 import SourcingModal from './sourcing/SourcingModal';
@@ -35,7 +37,7 @@ const buyers = ['All Buyers / Companies', ...[...new Set(suppliers.map(buyerOf))
 const NOT_IN_SOURCING = 'Not in sourcing';
 const countries = ['All Countries', ...Array.from(new Set(suppliers.map(supplier => supplier.country))).sort((a, b) => (a === 'Thailand' ? -1 : b === 'Thailand' ? 1 : a.localeCompare(b)))];
 
-type Tab = 'directory' | 'sourcing';
+type Tab = 'directory' | 'sourcing' | 'activity';
 
 // Supplier Management: the supplier directory and the sourcing team's selection pipeline share one page.
 export default function SupplierManagement({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier, tab?: string) => void }) {
@@ -44,8 +46,10 @@ export default function SupplierManagement({ onOpenSupplier }: { onOpenSupplier:
     <Page>
       <Header breadcrumb={['Supplier lifecycle', 'Supplier Management']} title="Supplier Management" />
       <PageContent>
-        <Tabs<Tab> label="Supplier management sections" value={tab} onChange={setTab} items={[{ value: 'directory', label: 'Supplier directory' }, { value: 'sourcing', label: 'Sourcing suppliers' }]} />
-        {tab === 'directory' ? <DirectoryTab onOpenSupplier={onOpenSupplier} /> : <SourcingDashboard />}
+        <Tabs<Tab> label="Supplier management sections" value={tab} onChange={setTab} items={[{ value: 'directory', label: 'All supplier' }, { value: 'sourcing', label: 'My supplier' }, { value: 'activity', label: 'Sourcing activity history' }]} />
+        {tab === 'directory'
+          ? <DirectoryTab onOpenSupplier={onOpenSupplier} />
+          : <SourcingDashboard view={tab === 'activity' ? 'activity' : 'suppliers'} />}
       </PageContent>
     </Page>
   );
@@ -56,7 +60,8 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
   const [buyerFilter, setBuyerFilter] = useState('All Buyers / Companies');
   const [sourcingFilter, setSourcingFilter] = useState('All Sourcing Stages');
   const [managing, setManaging] = useState<Supplier | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [taskSupplier, setTaskSupplier] = useState<Supplier | null>(null);
+  const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState('All');
   const [categoryFilter, setCategoryFilter] = useState('All Categories');
@@ -76,8 +81,8 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
   );
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visibleSuppliers = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const createdTask = createdTaskId ? getTask(createdTaskId) : null;
 
-  const toggleAll = () => setSelected(visibleSuppliers.every(supplier => selected.includes(supplier.id)) ? [] : visibleSuppliers.map(supplier => supplier.id));
   const resetFilters = () => {
     setSearch('');
     setRiskFilter('All');
@@ -91,6 +96,10 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
 
   return (
     <div className="space-y-5">
+        {createdTask && <Callout tone={createdTask.portalSync === 'Failed' ? 'danger' : 'success'}>
+          <span>{createdTask.id} · </span>
+          <span>{createdTask.portalSync === 'Failed' ? 'Task created, but Supplier Portal delivery failed. Retry from My Tasks.' : createdTask.status === 'Draft' ? 'Task saved as draft' : 'Task assigned to supplier'}</span>
+        </Callout>}
         <KpiGrid cols={5}>
           <KpiCard label="Total suppliers" value={suppliers.length} note={`${countries.length - 1} countries`} tone="brand" size="md" />
           <KpiCard label="Active" value={suppliers.filter(s => s.status === 'Active').length} note="Qualified to supply" tone="success" size="md" />
@@ -101,7 +110,7 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
 
         {/* Filters */}
         <Card className="p-3">
-          <Toolbar className="gap-3" title="Supplier directory" description={`${filtered.length} of ${suppliers.length} suppliers`} actions={<>
+          <Toolbar className="gap-3" title="All supplier" description={`${filtered.length} of ${suppliers.length} suppliers`} actions={<>
             <ExportButton filename="slm-supplier-directory" columns={['Supplier ID', 'Supplier', 'Country', 'Tax ID', 'Buyer / company', 'Category', 'Status', 'Risk', 'Performance', 'Qualification', 'Sourcing stage', 'Owner', 'Last updated']} rows={filtered.map(s => [s.id, s.name, s.country, s.taxId || '', buyerOf(s), s.category, s.status, s.risk, s.perf || '', s.qual, getSourcing(s.id)?.stage ?? NOT_IN_SOURCING, s.owner, s.lastReview])} />
           </>}>
             <SearchInput
@@ -133,30 +142,14 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
 
         {/* Table */}
         <Card className="overflow-hidden">
-          {selected.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 border-b border-brand-100 bg-brand-50 px-4 py-2.5">
-              <span className="text-body font-medium text-brand-700">{selected.length} selected</span>
-              <Button variant="link">Export</Button>
-              <Button variant="link">Assign Owner</Button>
-              <Button variant="link-danger">Deactivate</Button>
-            </div>
-          )}
           <TableContainer>
             <Table minWidth={1320}>
               <HeadRow
-                leading={
-                  <Th className="w-10">
-                    <Checkbox checked={visibleSuppliers.length > 0 && visibleSuppliers.every(supplier => selected.includes(supplier.id))} onChange={toggleAll} aria-label="Select visible suppliers" />
-                  </Th>
-                }
                 columns={['Supplier', 'Country / Tax ID', 'Category / Products', 'Status', 'Risk', 'Performance', 'Qualification', 'Sourcing', 'Owner', 'Last Updated', '']}
               />
               <tbody>
                 {visibleSuppliers.map(s => (
                   <Tr key={s.id}>
-                    <Td>
-                      <Checkbox checked={selected.includes(s.id)} onChange={() => setSelected(p => p.includes(s.id) ? p.filter(id => id !== s.id) : [...p, s.id])} aria-label={`Select ${s.name}`} />
-                    </Td>
                     <Td>
                       <button type="button" onClick={() => onOpenSupplier(s)} className="rounded-sm text-left">
                         <CellStack primary={s.name} secondary={s.id} mono tone="link" />
@@ -173,7 +166,9 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
                     <Td className="whitespace-nowrap text-ink-muted">{s.lastUpdated || s.lastReview}</Td>
                     <Td>
                       <div className="flex items-center gap-2 whitespace-nowrap">
-                        <Button variant="link" onClick={() => onOpenSupplier(s)}>View profile</Button>
+                        <Button variant="link" onClick={() => onOpenSupplier(s)}>View</Button>
+                        <span aria-hidden="true" className="text-line">|</span>
+                        <Button variant="link" onClick={() => { setCreatedTaskId(null); setTaskSupplier(s); }}>Manage</Button>
                         <span aria-hidden="true" className="text-line">|</span>
                         {getSourcing(s.id)
                           ? <span className="inline-flex items-center gap-1 text-caption font-medium text-success-700"><CheckIcon className="h-3.5 w-3.5" />Added to sourcing</span>
@@ -203,6 +198,7 @@ function DirectoryTab({ onOpenSupplier }: { onOpenSupplier: (supplier: Supplier,
         </Card>
 
       {managing && <SourcingModal supplier={managing} onClose={() => setManaging(null)} />}
+      {taskSupplier && <NewTaskModal actor={{ name: currentSourcingUser.name, role: 'Buyer' }} supplierId={taskSupplier.id} supplierOptions={[taskSupplier]} onClose={() => setTaskSupplier(null)} onCreated={id => { setTaskSupplier(null); setCreatedTaskId(id); }} />}
     </div>
   );
 }

@@ -1,19 +1,25 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import ExportButton from '../../components/ExportButton';
 import { complianceCompanies, needsAttention } from '../../data/compliance';
 import { performanceSuppliers } from '../../data/performance';
 import { sampleRequests, isSampleOpen } from '../../data/samples';
 import { suppliers } from '../../data/suppliers';
 import { useNavigation } from '../../NavigationContext';
+import { useT } from '../../i18n';
 import { demoActors } from '../../qsl/actors';
 import { listDirectory } from '../../qsl/services/queries';
-import { getQslSummary, listCapabilities } from '../../qsl/services/qslRegister';
+import { listCapabilities } from '../../qsl/services/qslRegister';
 import { useQslQuery } from '../../qsl/useQsl';
 import type { Screen } from '../../types';
-import { Button, Card, CardBody, CardHeader, ColumnChart, EmptyState, Eyebrow, Grid, HeadRow, Input, KpiCard, KpiGrid, Select, Table, TableContainer, Tabs, Td, Toolbar, Tr, cx, toneText, type Tone } from '../../components/ui';
-import { audits } from '../Audit';
-import { cars } from '../CAR';
+import { Button, Callout, Card, CardBody, CardHeader, ColumnChart, EmptyState, Eyebrow, Grid, Input, KpiCard, KpiGrid, Select, Table, TableContainer, Tabs, Td, Toolbar, Tr, cx, toneText, type Tone } from '../../components/ui';
+import { audits } from '../../data/audits';
+import { listCars, useCars } from '../../data/cars';
 import { BarList } from './BarList';
+import { sortReportRows, type SortMode } from './reportSorting';
+import { SortableHead, nextSort, type Sort } from './SortableHead';
+import AvlReport from './AvlReport';
+import { canViewAvl } from '../../avl/report';
+import { getRevision as getConfigRevision, subscribe as subscribeConfig } from '../../config';
 import { buyerOf, countBy, displayStatus, displayStatuses, findSupplierByName, mockNote } from './shared';
 
 type Row = { cells: (string | number)[]; supplierId?: string; tab?: string };
@@ -22,6 +28,11 @@ type Section = {
   id: string; tab: string; title: string; description: string; kpis: Kpi[]; trend: { title: string; base: number[]; tone: Tone; kind?: 'count' | 'score' };
   distribution: { title: string; items: { label: string; value: number }[] }; columns: string[]; rows: Row[]; drill: { label: string; screen: Screen; section?: string }[];
 };
+
+function columnSortMode(column: string): SortMode {
+  if (column === 'Last sync') return 'relativeDate';
+  return ['Last updated', 'Valid until', 'Required by', 'Due', 'Approved Date', 'Expiry Date'].includes(column) ? 'date' : 'value';
+}
 
 type Grouping = 'Month' | 'Quarter' | 'Year';
 const groupings: Grouping[] = ['Month', 'Quarter', 'Year'];
@@ -87,7 +98,10 @@ const average = (values: number[]) => (values.length ? Math.round(values.reduce(
 
 // Module Reports: one report per SLM module with a month range, monthly or yearly totals, summary table and drill-down.
 export default function ModuleReports() {
-  const { navigate, openSupplier } = useNavigation();
+  const { navigate, openSupplier, role } = useNavigation();
+  const t = useT();
+  useCars();
+  useSyncExternalStore(subscribeConfig, getConfigRevision);
   const [tab, setTab] = useState('registration');
   const [period, setPeriod] = useState<Period>('all');
   const [customFrom, setCustomFrom] = useState(shiftYm(currentYm, -11));
@@ -97,7 +111,10 @@ export default function ModuleReports() {
   const [category, setCategory] = useState('');
   const [buyer, setBuyer] = useState('');
   const [status, setStatus] = useState('');
-  const live = useQslQuery(() => ({ qsl: getQslSummary(demoActors.Admin), capabilities: listCapabilities(demoActors.Admin).rows, suspended: listDirectory(demoActors.Admin, { status: 'Suspended' }).rows.map(row => row.supplierId) }), []).data;
+  const [sort, setSort] = useState<(Sort & { sectionId: string }) | undefined>();
+  const [breakdownSort, setBreakdownSort] = useState<Sort | undefined>();
+  const liveQuery = useQslQuery(() => ({ capabilities: listCapabilities(demoActors.Admin).rows, suspended: listDirectory(demoActors.Admin, { status: 'Suspended' }).rows.map(row => row.supplierId) }), []);
+  const live = liveQuery.data;
 
   // 'All time' applies no date filter; the trend then shows the last 12 months.
   const range = period === 'all' ? undefined : period === 'custom' ? { from: customFrom, to: customTo } : { from: presetFrom[period](), to: currentYm };
@@ -118,15 +135,21 @@ export default function ModuleReports() {
   const statusCount = (name: string) => scoped.filter(supplier => displayStatus(supplier, suspendedIds) === name).length;
   const qualCount = (name: string) => scoped.filter(supplier => supplier.qualificationStatus === name).length;
   const riskCount = (name: string) => scoped.filter(supplier => supplier.risk === name).length;
-  const capabilities = (live?.capabilities ?? []).filter(row => inScope(row.supplierName));
+  const scopedSupplierIds = new Set(scoped.map(supplier => supplier.id));
+  const capabilities = (live?.capabilities ?? []).filter(row => scopedSupplierIds.has(row.supplierId));
+  const capabilitiesBySupplier = new Map<string, typeof capabilities>();
+  capabilities.forEach(row => {
+    const matches = capabilitiesBySupplier.get(row.supplierId) ?? [];
+    matches.push(row);
+    capabilitiesBySupplier.set(row.supplierId, matches);
+  });
   const capCount = (...names: string[]) => capabilities.filter(row => names.includes(row.status)).length;
   const companies = complianceCompanies.filter(company => (!filtered || scopedIds.has(company.id)) && inPeriod(company.lastSync));
   const complianceItems = companies.flatMap(company => company.items);
   const samples = Object.entries(sampleRequests).filter(([id]) => !filtered || scopedIds.has(id)).flatMap(([id, list]) => list.map(sample => ({ ...sample, supplierId: id }))).filter(sample => inPeriod(sample.requested));
   const auditRows = audits.filter(audit => inScope(audit.supplier) && inPeriod(audit.due));
-  const carRows = cars.filter(car => inScope(car.supplier) && inPeriod(car.due));
+  const carRows = listCars().filter(car => inScope(car.supplier) && inPeriod(car.due));
   const performance = performanceSuppliers.filter(item => inScope(item.name));
-  const qsl = live?.qsl;
 
   const sections: Section[] = [
     {
@@ -135,37 +158,25 @@ export default function ModuleReports() {
       trend: { title: 'New registrations', base: [3, 4, 2, 5, 6, 4, 7, 5, 6, 8, 7, 9], tone: 'brand' },
       distribution: { title: 'Suppliers by status', items: displayStatuses.map(name => ({ label: name, value: statusCount(name) })) },
       columns: ['Supplier ID', 'Supplier', 'Category', 'Buyer / company', 'Status', 'Last updated'],
-      rows: scoped.map(supplier => ({ cells: [supplier.id, supplier.name, supplier.category, buyerOf(supplier), displayStatus(supplier, suspendedIds), supplier.lastUpdated ?? '—'], supplierId: supplier.id, tab: 'Profile' })),
+      rows: scoped.map(supplier => ({ cells: [supplier.id, supplier.name, supplier.category, buyerOf(supplier), displayStatus(supplier, suspendedIds), supplier.lastUpdated ?? '—'], supplierId: supplier.id, tab: 'Overview' })),
       drill: [{ label: 'Open supplier directory', screen: 'suppliers' }, { label: 'Open onboarding register', screen: 'onboarding' }],
     },
     {
-      id: 'qualification', tab: 'Qualification', title: 'Supplier Qualification Summary', description: 'Which suppliers have passed qualification and which are still waiting',
-      kpis: [{ label: 'Qualified', value: qualCount('Qualified'), note: 'Passed qualification', tone: 'success' }, { label: 'Pending', value: qualCount('Pending'), note: 'In assessment', tone: 'warning' }, { label: 'Expired', value: qualCount('Expired'), note: 'Requalification needed', tone: 'danger' }, { label: 'Rejected', value: qualCount('Rejected'), note: 'Did not qualify', tone: 'danger' }],
+      id: 'qualification', tab: 'Qualification & Capability', title: 'Qualification & Capability Summary', description: 'Supplier qualification status and capability assessment by scope',
+      kpis: [{ label: 'Qualified suppliers', value: qualCount('Qualified'), note: 'Passed qualification', tone: 'success' }, { label: 'Pending qualification', value: qualCount('Pending'), note: 'In assessment', tone: 'warning' }, { label: 'Approved capabilities', value: live ? capCount('Approved') : '—', note: 'Capability approved', tone: 'success' }, { label: 'Capabilities in progress', value: live ? capCount('In assessment', 'Pending buyer approval', 'Revision requested') : '—', note: 'Assessment, approval or revision', tone: 'warning' }],
       trend: { title: 'Qualifications completed', base: [1, 2, 1, 3, 2, 4, 3, 2, 4, 3, 5, 4], tone: 'success' },
       distribution: { title: 'Suppliers by qualification status', items: ['Qualified', 'Pending', 'Expired', 'Rejected'].map(name => ({ label: name, value: qualCount(name) })) },
-      columns: ['Supplier', 'Category', 'Qualification status', 'Owner'],
-      rows: scoped.map(supplier => ({ cells: [supplier.name, supplier.category, supplier.qualificationStatus ?? supplier.qual, supplier.owner], supplierId: supplier.id, tab: 'Qualification' })),
-      drill: [{ label: 'Open qualification list', screen: 'qualification', section: 'pending' }, { label: 'Open requalification', screen: 'qualification', section: 'requalification' }],
+      columns: ['Supplier', 'Category', 'Qualification status', 'Capability category', 'Scope', 'Capability status', 'Valid until', 'Owner'],
+      rows: scoped.flatMap(supplier => {
+        const matches = capabilitiesBySupplier.get(supplier.id) ?? [];
+        return matches.length
+          ? matches.map(row => ({ cells: [supplier.name, supplier.category, supplier.qualificationStatus ?? supplier.qual, row.category, row.scope, row.status, row.validUntil ?? '—', supplier.owner], supplierId: supplier.id, tab: 'Capabilities' }))
+          : [{ cells: [supplier.name, supplier.category, supplier.qualificationStatus ?? supplier.qual, '—', '—', '—', '—', supplier.owner], supplierId: supplier.id, tab: 'Qualification' }];
+      }),
+      drill: [{ label: 'Open qualification list', screen: 'qualification', section: 'pending' }, { label: 'Open capability list', screen: 'qualification', section: 'qualified' }, { label: 'Open requalification', screen: 'qualification', section: 'requalification' }],
     },
     {
-      id: 'qsl', tab: 'Qualification & QSL', title: 'Qualification & QSL Summary', description: 'Where each supplier stands on the QSL. It covers all suppliers, so the filters do not apply',
-      kpis: [{ label: 'Published', value: qsl?.published ?? '—', note: 'On the QSL', tone: 'success' }, { label: 'Eligible, not published', value: qsl?.eligible ?? '—', note: 'Approved, awaiting publish', tone: 'brand' }, { label: 'Suspended', value: qsl?.suspended ?? '—', note: 'Suspended from the QSL', tone: 'warning' }, { label: 'Expired', value: qsl?.expired ?? '—', note: 'Validity ended', tone: 'danger' }],
-      trend: { title: 'Listings published', base: [1, 0, 2, 1, 3, 2, 1, 2, 3, 2, 1, 2], tone: 'brand' },
-      distribution: { title: 'Published suppliers by category', items: (qsl?.byCategory ?? []).map(item => ({ label: item.category, value: item.total })) },
-      columns: ['Category', 'Published suppliers'], rows: (qsl?.byCategory ?? []).map(item => ({ cells: [item.category, item.total] })),
-      drill: [{ label: 'Open qualified list', screen: 'qualification', section: 'qualified' }],
-    },
-    {
-      id: 'capability', tab: 'Capability', title: 'Capability Approval Summary', description: 'Capabilities and skill ratings that are waiting for approval or already approved',
-      kpis: [{ label: 'Approved', value: capCount('Approved'), note: 'Capability approved', tone: 'success' }, { label: 'In assessment', value: capCount('In assessment'), note: 'Assessment running', tone: 'info' }, { label: 'Pending approval', value: capCount('Pending buyer approval'), note: 'Waiting for the buyer', tone: 'warning' }, { label: 'Revision requested', value: capCount('Revision requested'), note: 'Back to supplier', tone: 'danger' }],
-      trend: { title: 'Capabilities approved', base: [0, 1, 1, 2, 1, 2, 3, 2, 3, 2, 4, 3], tone: 'success' },
-      distribution: { title: 'Capabilities by status', items: countBy(capabilities, row => row.status) },
-      columns: ['Supplier', 'Category', 'Scope', 'Status', 'Valid until'],
-      rows: capabilities.map(row => ({ cells: [row.supplierName, row.category, row.scope, row.status, row.validUntil ?? '—'], supplierId: row.supplierId, tab: 'Capabilities' })),
-      drill: [{ label: 'Open capability list', screen: 'qualification', section: 'qualified' }],
-    },
-    {
-      id: 'risk', tab: 'Risk', title: 'Supplier Risk Summary', description: 'Risk level and score of each supplier, and how many need action',
+      id: 'risk', tab: 'Risk', title: 'Supplier Risk Summary', description: 'Supplier risks consolidated from internal SLM data across risk dimensions (demo).',
       kpis: [{ label: 'Critical', value: riskCount('Critical'), note: 'Immediate action', tone: 'danger' }, { label: 'High', value: riskCount('High Risk'), note: 'Escalated', tone: 'danger' }, { label: 'Medium', value: riskCount('Medium Risk'), note: 'Monitor', tone: 'warning' }, { label: 'Low', value: riskCount('Low Risk'), note: 'Within appetite', tone: 'success' }],
       trend: { title: 'High and critical suppliers', base: [3, 3, 4, 4, 3, 5, 4, 5, 4, 5, 6, 5], tone: 'danger' },
       distribution: { title: 'Suppliers by risk level', items: ['Critical', 'High Risk', 'Medium Risk', 'Low Risk'].map(name => ({ label: name, value: riskCount(name) })) },
@@ -174,12 +185,12 @@ export default function ModuleReports() {
       drill: [{ label: 'Open risk overview', screen: 'risk' }],
     },
     {
-      id: 'compliance', tab: 'Compliance', title: 'Compliance Summary', description: 'Status of documents, contracts, audits and screening, and what needs follow-up',
+      id: 'compliance', tab: 'Document', title: 'Compliance Summary', description: 'Status of documents, contracts, audits and screening, and what needs follow-up',
       kpis: [{ label: 'Average compliance', value: `${average(companies.map(company => company.compliance))}%`, note: 'Across suppliers', tone: 'brand' }, { label: 'Items tracked', value: complianceItems.length, note: 'All obligation types', tone: 'neutral' }, { label: 'Need attention', value: complianceItems.filter(needsAttention).length, note: 'Expiring, expired or missing', tone: 'danger' }, { label: 'Below 70%', value: companies.filter(company => company.compliance < 70).length, note: 'Suppliers', tone: 'warning' }],
       trend: { title: 'Average compliance score', base: [74, 75, 73, 76, 77, 76, 78, 77, 79, 78, 80, 81], tone: 'brand', kind: 'score' },
       distribution: { title: 'Items by status', items: countBy(complianceItems, item => item.status) },
       columns: ['Supplier', 'Compliance %', 'Items tracked', 'Need attention', 'Last sync'],
-      rows: companies.map(company => ({ cells: [company.name, company.compliance, company.items.length, company.items.filter(needsAttention).length, company.lastSync], supplierId: company.id, tab: 'Compliance' })),
+      rows: companies.map(company => ({ cells: [company.name, company.compliance, company.items.length, company.items.filter(needsAttention).length, company.lastSync], supplierId: company.id, tab: 'Documents' })),
       drill: [{ label: 'Open compliance overview', screen: 'compliance', section: 'overview' }, { label: 'Open document renewal', screen: 'compliance', section: 'renewal' }],
     },
     {
@@ -188,7 +199,7 @@ export default function ModuleReports() {
       trend: { title: 'Sample requests raised', base: [2, 3, 2, 4, 3, 5, 4, 3, 5, 4, 6, 4], tone: 'brand' },
       distribution: { title: 'Requests by status', items: countBy(samples, sample => sample.status) },
       columns: ['Request', 'Supplier', 'Product', 'Status', 'Required by'],
-      rows: samples.map(sample => ({ cells: [sample.id, suppliers.find(item => item.id === sample.supplierId)?.name ?? sample.supplierId, sample.product, sample.status, sample.required], supplierId: sample.supplierId, tab: 'Compliance' })),
+      rows: samples.map(sample => ({ cells: [sample.id, suppliers.find(item => item.id === sample.supplierId)?.name ?? sample.supplierId, sample.product, sample.status, sample.required], supplierId: sample.supplierId, tab: 'Documents' })),
       drill: [{ label: 'Open sample request tracking', screen: 'onboarding', section: 'samples' }],
     },
     {
@@ -201,7 +212,7 @@ export default function ModuleReports() {
       drill: [{ label: 'Open audit & assessment', screen: 'audit' }],
     },
     {
-      id: 'car', tab: 'Corrective Action', title: 'Corrective Action Summary', description: 'Corrective actions (CAR) and supplier plans (CAP) that are open, overdue or closed',
+      id: 'car', tab: 'CAP/CAR', title: 'Corrective Action Summary', description: 'Corrective actions (CAR) and supplier plans (CAP) that are open, overdue or closed',
       kpis: [{ label: 'Corrective actions', value: carRows.length, note: 'All CARs', tone: 'brand' }, { label: 'Open', value: carRows.filter(car => car.status !== 'Completed').length, note: 'Not closed', tone: 'warning' }, { label: 'Overdue', value: carRows.filter(car => car.status === 'Overdue').length, note: 'Past due date', tone: 'danger' }, { label: 'Completed', value: carRows.filter(car => car.status === 'Completed').length, note: 'Verified and closed', tone: 'success' }],
       trend: { title: 'CARs issued', base: [2, 1, 3, 2, 2, 4, 3, 2, 3, 4, 3, 2], tone: 'warning' },
       distribution: { title: 'CARs by status', items: countBy(carRows, car => car.status) },
@@ -218,9 +229,18 @@ export default function ModuleReports() {
       rows: [...performance].sort((a, b) => b.score - a.score).map(item => ({ cells: [item.name, item.category, item.score, item.delivery, item.quality, item.cost, item.resp], supplierId: idOf(item.name), tab: 'Performance' })),
       drill: [{ label: 'Open performance management', screen: 'performance' }],
     },
+    {
+      id: 'avl', tab: 'AVL', title: 'AVL Dashboard & Report', description: '', kpis: [],
+      trend: { title: '', base: Array(12).fill(0), tone: 'neutral' },
+      distribution: { title: '', items: [] },
+      columns: [], rows: [], drill: [],
+    },
   ];
 
-  const section = sections.find(item => item.id === tab) ?? sections[0];
+  const availableSections = sections.filter(item => item.id !== 'avl' || canViewAvl(demoActors[role]));
+  const section = availableSections.find(item => item.id === tab) ?? availableSections[0];
+  const activeSort = sort?.sectionId === section.id ? sort : undefined;
+  const sortedRows = activeSort ? sortReportRows(section.rows, activeSort.column, activeSort.direction, columnSortMode(section.columns[activeSort.column])) : section.rows;
   const kind = section.trend.kind ?? 'count';
   const rangeStart = monthIndex(to) - monthIndex(from) >= MAX_MONTHS ? shiftYm(to, -(MAX_MONTHS - 1)) : from;
   const series = buildSeries(section.trend.base, kind, rangeStart, to, grouping);
@@ -231,6 +251,9 @@ export default function ModuleReports() {
     const change = previous === undefined ? '—' : `${item.value - previous > 0 ? '+' : ''}${item.value - previous}`;
     return [item.label, item.value, change, kind === 'count' ? `${seriesTotal ? Math.round((item.value / seriesTotal) * 100) : 0}%` : '—'];
   });
+  const sortedSummaryRows = breakdownSort
+    ? sortReportRows(summaryRows.map(cells => ({ cells })), breakdownSort.column, breakdownSort.direction, breakdownSort.column === 0 ? 'period' : 'value').map(row => row.cells)
+    : summaryRows;
   const monthSpan = monthIndex(to) - monthIndex(rangeStart) + 1;
   const previousTo = shiftYm(rangeStart, -1);
   const current = periodValue(section.trend.base, kind, rangeStart, to);
@@ -248,13 +271,15 @@ export default function ModuleReports() {
 
   return (
     <div className="space-y-5">
-      <Tabs<string> label="Report modules" value={section.id} onChange={setTab} items={sections.map(item => ({ value: item.id, label: item.tab }))} />
+      <Tabs<string> label="Report modules" value={section.id} onChange={setTab} items={availableSections.map(item => ({ value: item.id, label: item.tab }))} />
 
+      {section.id === 'avl' ? <AvlReport actor={demoActors[role]} /> : <>
+      {liveQuery.error && <Callout tone="danger" title="Unable to load qualification data">{liveQuery.error}</Callout>}
       <div>
         <Toolbar
           title={section.title}
           description={section.description}
-          actions={<><ExportButton label="Export report" filename={`slm-${section.id}-report`} columns={section.columns} rows={section.rows.map(row => row.cells)} /><Button onClick={() => window.print()}>Print / PDF</Button></>}
+          actions={<><ExportButton label="Export report" filename={`slm-${section.id}-report`} columns={section.columns} rows={sortedRows.map(row => row.cells)} /><Button onClick={() => window.print()}>Print / PDF</Button></>}
           panelExtra={period === 'custom' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="block min-w-0"><span className="mb-1.5 block text-caption font-medium text-brand-700">From month</span><Input type="month" aria-label="From month" value={customFrom} max={customTo} onChange={event => event.target.value && setCustomFrom(event.target.value)} /></label>
@@ -270,7 +295,14 @@ export default function ModuleReports() {
         </Toolbar>
         <p className="mt-2 text-caption text-ink-muted">{`Filters apply to the KPI cards, charts, period highlights and supplier list of every tab. ${scoped.length} of ${suppliers.length} suppliers in view. ${mockNote}`}</p>
       </div>
-      <KpiGrid cols={4}>{section.kpis.map(kpi => <KpiCard key={kpi.label} label={kpi.label} value={kpi.value} note={kpi.note} tone={kpi.tone} size="md" />)}</KpiGrid>
+      {section.id === 'risk' && <Callout compact tone="info" title="S360" actions={
+        <a href="https://s360.example/" target="_blank" rel="noopener noreferrer" title={t('Mock link, opens in a new tab')} className="inline-flex items-center gap-1 whitespace-nowrap text-caption font-medium text-brand-700 hover:underline">
+          {t('View on S360 (demo)')} <span aria-hidden="true">↗</span>
+        </a>
+      }>View additional supplier risk details in S360.</Callout>}
+      <KpiGrid cols={4}>{section.kpis.map(kpi => (
+        <KpiCard key={kpi.label} label={kpi.label} value={kpi.value} note={kpi.note} tone={kpi.tone} size="md" />
+      ))}</KpiGrid>
 
       <Grid cols={2}>
         <Card>
@@ -295,11 +327,11 @@ export default function ModuleReports() {
           </CardBody>
           {showBreakdown && (
             <div className="border-t border-line-subtle">
-              <div className="flex items-center justify-between gap-2 px-5 py-3"><span className="text-caption font-semibold text-ink-soft">{`${grouping}ly breakdown`}</span><ExportButton label="Export breakdown" filename={`slm-${section.id}-${grouping.toLowerCase()}-summary`} columns={[grouping, section.trend.title, 'Change', 'Share']} rows={summaryRows} /></div>
+              <div className="flex items-center justify-between gap-2 px-5 py-3"><span className="text-caption font-semibold text-ink-soft">{`${grouping}ly breakdown`}</span><ExportButton label="Export breakdown" filename={`slm-${section.id}-${grouping.toLowerCase()}-summary`} columns={[grouping, section.trend.title, 'Change', 'Share']} rows={sortedSummaryRows} /></div>
               <TableContainer>
                 <Table minWidth={420}>
-                  <HeadRow columns={[grouping, section.trend.title, 'Change', 'Share']} />
-                  <tbody>{summaryRows.map(row => <Tr key={row[0]}>{row.map((cell, position) => <Td key={position} dense className={position === 0 ? 'font-medium text-ink' : 'tabular-nums'}>{cell}{position === 1 ? unit : ''}</Td>)}</Tr>)}</tbody>
+                  <SortableHead columns={[grouping, section.trend.title, 'Change', 'Share']} sort={breakdownSort} onSort={column => setBreakdownSort(currentSort => nextSort(currentSort, column))} />
+                  <tbody>{sortedSummaryRows.map(row => <Tr key={row[0]}>{row.map((cell, position) => <Td key={position} dense className={position === 0 ? 'font-medium text-ink' : 'tabular-nums'}>{cell}{position === 1 ? unit : ''}</Td>)}</Tr>)}</tbody>
                 </Table>
               </TableContainer>
             </div>
@@ -310,17 +342,18 @@ export default function ModuleReports() {
         <CardHeader title="Supplier records" description={`${section.rows.length} records · current status`} actions={section.drill.map(link => <Button key={link.label} onClick={() => navigate(link.screen, link.section)}>{link.label}</Button>)} />
         <TableContainer>
           <Table minWidth={760}>
-            <HeadRow columns={[...section.columns, '']} />
-            <tbody>{section.rows.map((row, index) => (
+            <SortableHead columns={section.columns} sort={activeSort} onSort={column => setSort({ ...nextSort(activeSort, column), sectionId: section.id })} actions />
+            <tbody>{sortedRows.map((row, index) => (
               <Tr key={index} onClick={row.supplierId ? () => open(row) : undefined}>
                 {row.cells.map((cell, position) => <Td key={position} dense className={position === 0 ? 'font-medium text-ink' : undefined}>{cell}</Td>)}
-                <Td dense>{row.supplierId && <Button size="xs" variant="link" onClick={event => { event.stopPropagation(); open(row); }}>Open record</Button>}</Td>
+                <Td dense>{row.supplierId && <Button size="xs" variant="link" onClick={event => { event.stopPropagation(); open(row); }}>View</Button>}</Td>
               </Tr>
             ))}</tbody>
           </Table>
         </TableContainer>
         {section.rows.length === 0 && <EmptyState title="No records match the selected filters" />}
       </Card>
+      </>}
     </div>
   );
 }

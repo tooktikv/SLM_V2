@@ -4,7 +4,7 @@ import { can } from '../../qsl/rbac';
 import { addCriteriaToForm, createCriteria, deleteCriteria, setCriteriaActive, updateCriteria } from '../../qsl/services/criteria';
 import { criteriaFormOptions, listCriteriaRows } from '../../qsl/services/queries';
 import { useQslQuery } from '../../qsl/useQsl';
-import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, HeadRow, Input, Modal, SegmentedControl, Select, Table, TableContainer, Td, Textarea, Toolbar, Tr } from '../../components/ui';
+import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, HeadRow, Input, Modal, Tabs, Select, Table, TableContainer, Td, Textarea, Tr } from '../../components/ui';
 import { NoticeBox, attempt, type Notice } from '../qualification/shared';
 import { cycle } from '../../lib/demo';
 
@@ -91,10 +91,8 @@ export default function CriteriaSettings({ actor }: { actor: Actor }) {
 
   return (
     <div className="space-y-4">
-      <Toolbar>
-        <SegmentedControl<CriteriaKind> label="Criteria type" value={kind} onChange={setKind} items={[{ value: 'Standard', label: 'Standard Criteria' }, { value: 'BuyerCustom', label: 'Buyer Custom Criteria' }]} />
-        {editable && <Button variant="primary" onClick={() => setModal({})}>+ Add criteria</Button>}
-      </Toolbar>
+      <Tabs<CriteriaKind> label="Criteria type" value={kind} onChange={setKind} items={[{ value: 'Standard', label: 'Standard Criteria' }, { value: 'BuyerCustom', label: 'Buyer Custom Criteria' }]} />
+      {editable && <div className="flex justify-end"><Button variant="primary" onClick={() => setModal({})}>+ Add criteria</Button></div>}
       {!editable && <Callout tone="info" compact>{kind === 'Standard' ? 'Standard Criteria are managed by the Central Authority (Admin) only' : 'Buyer Custom Criteria are managed by the Buyer Coordinator and Admin'}</Callout>}
       <NoticeBox notice={notice} />
       <Card className="overflow-hidden">

@@ -3,7 +3,7 @@ import type { Screen } from './types';
 import type { Role } from './qsl/types';
 import { qualificationSections } from './qsl/rbac';
 import {
-  BadgeCheckIcon, BarChartIcon, BuildingIcon, ClipboardCheckIcon, DashboardIcon, FileSearchIcon, SettingsIcon, ShieldAlertIcon, TrendingUpIcon, UserPlusIcon, UsersIcon, WrenchIcon,
+  BadgeCheckIcon, BarChartIcon, BuildingIcon, CheckSquareIcon, ClipboardCheckIcon, DashboardIcon, FileSearchIcon, SettingsIcon, ShieldAlertIcon, TrendingUpIcon, UserPlusIcon, UsersIcon, WrenchIcon,
   type IconProps,
 } from './components/icons';
 
@@ -30,6 +30,7 @@ export const modules: ModuleDef[] = [
   {
     id: 'dashboard', no: 1, label: 'Dashboard & Report', group: 'Overview', Icon: DashboardIcon,
   },
+  { id: 'tasks', label: 'My Tasks', group: 'Overview', Icon: CheckSquareIcon },
   {
     id: 'onboarding', no: 2, label: 'Supplier Onboarding', group: 'Supplier lifecycle', Icon: UserPlusIcon,
     sections: fixed({ id: 'register', label: 'Onboarding Register' }, { id: 'samples', label: 'Sample Request Tracking' }),
@@ -45,10 +46,12 @@ export const modules: ModuleDef[] = [
     id: 'risk', no: 6, label: 'Risk Management', group: 'Monitor', Icon: ShieldAlertIcon,
   },
   {
-    id: 'compliance', no: 7, label: 'Compliance & Monitoring', group: 'Monitor', Icon: ClipboardCheckIcon,
+    id: 'compliance', no: 7, label: 'Documents', group: 'Monitor', Icon: ClipboardCheckIcon,
   },
   { id: 'performance', no: 8, label: 'Performance Management', group: 'Monitor', Icon: TrendingUpIcon },
   { id: 'relationship', no: 9, label: 'Contacts & Relationship', group: 'Relationships', Icon: UsersIcon },
+  { id: 'srm', label: 'Supplier Relationship Management (SRM)', group: 'Relationships', Icon: BarChartIcon,
+    sections: fixed({ id: 'suppliers', label: 'SRM suppliers' }, { id: 'assessment', label: 'Quarterly assessments' }, { id: 'projects', label: 'Submitted projects' }) },
   { id: 'audit', no: 10, label: 'Audit & Assessment', group: 'Improve', Icon: FileSearchIcon },
   { id: 'car', no: 11, label: 'Corrective Action', group: 'Improve', Icon: WrenchIcon },
   {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { REVIEWER_ROLES, getConfig, newId, updateConfig } from '../../config';
-import type { AssignmentRule, ReviewWorkflow, TaskTemplate, TaskType } from '../../config';
-import { Callout, Checkbox, Input, SegmentedControl, Select } from '../../components/ui';
+import { REVIEWER_ROLES, TASK_DESTINATIONS, getConfig, newId, updateConfig } from '../../config';
+import type { AssignmentRule, ReviewWorkflow, TaskDestination, TaskTemplate, TaskType } from '../../config';
+import { Callout, Checkbox, Input, Tabs, Select } from '../../components/ui';
 import { DraftTable, NoticeBox, useAction, useConfigRevision } from './shared';
 
 type View = 'types' | 'templates' | 'rules';
@@ -22,11 +22,11 @@ export default function TaskSettings() {
 
   return (
     <div className="space-y-4">
-      <SegmentedControl<View> label="Task configuration" value={view} onChange={next => { setView(next); clear(); }} items={[{ value: 'types', label: 'Task types & review' }, { value: 'templates', label: 'Task templates' }, { value: 'rules', label: 'Assignment rules' }]} />
+      <Tabs<View> label="Task configuration" value={view} onChange={next => { setView(next); clear(); }} items={[{ value: 'types', label: 'Task types & review' }, { value: 'templates', label: 'Task templates' }, { value: 'rules', label: 'Assignment rules' }]} />
       <NoticeBox notice={notice} />
       {view === 'types' && (
-        <DraftTable<TaskType> title="Task types" description="Review workflow, reviewer mapping and due-date rules are set per task type" rows={types} setRows={setTypes} minWidth={1100}
-          newRow={() => ({ id: newId('tt'), name: 'New task type', reviewWorkflow: 'Single reviewer', reviewerRole: 'Supplier Manager', dueDays: 14, reminderDaysBefore: 3, allowReturn: true, active: true })}
+        <DraftTable<TaskType> title="Task types" description="Review workflow, reviewer mapping and due-date rules are set per task type" rows={types} setRows={setTypes} minWidth={1250}
+          newRow={() => ({ id: newId('tt'), name: 'New task type', reviewWorkflow: 'Single reviewer', reviewerRole: 'Supplier Manager', dueDays: 14, reminderDaysBefore: 3, allowReturn: true, destination: 'Supplier profile', active: true })}
           onSave={() => run(() => { updateConfig('taskTypes', draft => { draft.splice(0, draft.length, ...types); }, 'Task types updated'); }, 'Task types saved')}
           columns={[
             { header: 'Name', render: (row, patch) => <Input aria-label="Task type name" value={row.name} onChange={event => patch({ name: event.target.value })} /> },
@@ -36,11 +36,12 @@ export default function TaskSettings() {
             { header: 'Due (days)', render: (row, patch) => <Input aria-label="Due days" type="number" className="w-20" value={row.dueDays} onChange={event => patch({ dueDays: Number(event.target.value) })} /> },
             { header: 'Remind before', render: (row, patch) => <Input aria-label="Reminder days before due" type="number" className="w-20" value={row.reminderDaysBefore} onChange={event => patch({ reminderDaysBefore: Number(event.target.value) })} /> },
             { header: 'Return', render: (row, patch) => <Checkbox aria-label="Allow return for correction" checked={row.allowReturn} disabled={row.reviewWorkflow === 'Auto-accept'} onChange={event => patch({ allowReturn: event.target.checked })} /> },
+            { header: 'Opens in', render: (row, patch) => <Select size="sm" aria-label="Opens in" value={row.destination} onChange={event => patch({ destination: event.target.value as TaskDestination })}>{TASK_DESTINATIONS.map(item => <option key={item}>{item}</option>)}</Select> },
             { header: 'Active', render: (row, patch) => <Checkbox aria-label="Active" checked={row.active} onChange={event => patch({ active: event.target.checked })} /> },
           ]} />
       )}
       {view === 'templates' && (
-        <DraftTable<TaskTemplate> title="Task templates" description="Instructions, forms and documents sent to the Supplier Portal with the task" rows={templates} setRows={setTemplates} minWidth={1000}
+        <DraftTable<TaskTemplate> title="Task templates" description="Instructions, forms and documents sent to the Supplier Portal with the task" rows={templates} setRows={setTemplates} minWidth={1150}
           newRow={() => ({ id: newId('tm'), name: 'New template', taskTypeId: typeOptions[0]?.id ?? '', instructions: '', requiredForms: '', requiredDocuments: '', active: true })}
           onSave={() => run(() => { updateConfig('taskTemplates', draft => { draft.splice(0, draft.length, ...templates); }, 'Task templates updated'); }, 'Task templates saved')}
           columns={[
@@ -49,6 +50,7 @@ export default function TaskSettings() {
             { header: 'Instructions', render: (row, patch) => <Input aria-label="Instructions" value={row.instructions} onChange={event => patch({ instructions: event.target.value })} /> },
             { header: 'Required forms', render: (row, patch) => <Input aria-label="Required forms" value={row.requiredForms} onChange={event => patch({ requiredForms: event.target.value })} /> },
             { header: 'Required documents', render: (row, patch) => <Input aria-label="Required documents" value={row.requiredDocuments} onChange={event => patch({ requiredDocuments: event.target.value })} /> },
+            { header: 'Opens in', render: (row, patch) => <Select size="sm" aria-label="Opens in" value={row.destination ?? ''} onChange={event => patch({ destination: (event.target.value || undefined) as TaskDestination | undefined })}><option value="">Same as task type</option>{TASK_DESTINATIONS.map(item => <option key={item}>{item}</option>)}</Select> },
             { header: 'Active', render: (row, patch) => <Checkbox aria-label="Active" checked={row.active} onChange={event => patch({ active: event.target.checked })} /> },
           ]} />
       )}

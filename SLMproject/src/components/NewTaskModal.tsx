@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { suppliers } from '../data/suppliers';
+import { suppliers, type Supplier } from '../data/suppliers';
 import { getConfig } from '../config';
 import { assignTask, createTask } from '../tasks';
 import type { TaskActor } from '../tasks';
@@ -9,10 +9,11 @@ import { Button, Callout, Checkbox, Field, Input, Modal, Select, Textarea } from
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
 
 // Creates a supplier task from a template or task type and optionally sends it to the Supplier Portal.
-export function NewTaskModal({ actor, supplierId: initialSupplierId, onClose, onCreated }: { actor: TaskActor; supplierId?: string; onClose: () => void; onCreated: (id: string) => void }) {
+export function NewTaskModal({ actor, supplierId: initialSupplierId, supplierOptions, onClose, onCreated }: { actor: TaskActor; supplierId?: string; supplierOptions?: Supplier[]; onClose: () => void; onCreated: (id: string) => void }) {
+  const pool = supplierOptions ?? suppliers;
   const templates = getConfig('taskTemplates').filter(item => item.active);
   const types = getConfig('taskTypes').filter(item => item.active);
-  const [supplierId, setSupplierId] = useState(initialSupplierId ?? suppliers[0]?.id ?? '');
+  const [supplierId, setSupplierId] = useState(initialSupplierId ?? pool[0]?.id ?? '');
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? '');
   const [typeId, setTypeId] = useState(types[0]?.id ?? '');
   const [title, setTitle] = useState(templates[0]?.name ?? '');
@@ -31,7 +32,7 @@ export function NewTaskModal({ actor, supplierId: initialSupplierId, onClose, on
     setInstructions(next?.instructions ?? '');
   };
   const fillSample = () => {
-    if (!initialSupplierId && suppliers.length) setSupplierId(cycle(suppliers, fills).id);
+    if (!initialSupplierId && pool.length) setSupplierId(cycle(pool, fills).id);
     if (templates.length) pickTemplate(cycle(templates, fills).id);
     setDueDate(isoInDays(14));
     setAssignNow(true);
@@ -51,7 +52,7 @@ export function NewTaskModal({ actor, supplierId: initialSupplierId, onClose, on
       <div className="space-y-4">
         {error && <Callout tone="danger" title={error} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Supplier" required className="sm:col-span-2"><Select value={supplierId} onChange={event => setSupplierId(event.target.value)}>{suppliers.map(item => <option key={item.id} value={item.id}>{item.name} ({item.id})</option>)}</Select></Field>
+          <Field label="Supplier" required className="sm:col-span-2"><Select value={supplierId} onChange={event => setSupplierId(event.target.value)}>{pool.map(item => <option key={item.id} value={item.id}>{item.name} ({item.id})</option>)}</Select></Field>
           <Field label="Task template"><Select value={templateId} onChange={event => pickTemplate(event.target.value)}><option value="">No template</option>{templates.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
           <Field label="Task type" required hint={templateId ? 'Set by the template' : undefined}><Select value={template?.taskTypeId ?? typeId} disabled={!!templateId} onChange={event => setTypeId(event.target.value)}>{types.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
           <Field label="Title" required className="sm:col-span-2"><Input value={title} onChange={event => setTitle(event.target.value)} /></Field>

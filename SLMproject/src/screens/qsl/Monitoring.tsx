@@ -6,7 +6,7 @@ import { withdrawFromQsl } from '../../qsl/services/publishing';
 import { listDirectory, listMonitoring, type DirectoryRow } from '../../qsl/services/queries';
 import { listQslActivity } from '../../qsl/services/qslRegister';
 import { useQslQuery } from '../../qsl/useQsl';
-import { Badge, Button, Card, EmptyState, HeadRow, SegmentedControl, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, HeadRow, Tabs, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
 import { StandingBadge, formatDate } from '../qualification/shared';
 import { ReasonModal } from '../qualification/ReasonModal';
 import { ExtendModal, ScopeModal } from './modals';
@@ -79,15 +79,15 @@ export function MonitoringTab({ actor, onRequalify }: { actor: Actor; onRequalif
 
   return (
     <div className="space-y-4">
+      <Tabs<View> label="Monitoring view" value={view} onChange={setView} items={[
+        { value: 'active', label: `Active${counts ? ` (${lists.active.length})` : ''}` },
+        { value: 'expiry', label: `Expiry & renewal${monitoring ? ` (${expiry.length})` : ''}` },
+        { value: 'suspended', label: `Suspended${counts ? ` (${lists.suspended.length})` : ''}` },
+        { value: 'withdrawn', label: `Withdrawn${counts ? ` (${lists.withdrawn.length})` : ''}` },
+        { value: 'status', label: 'Status history' },
+        { value: 'changes', label: 'Change history' },
+      ]} />
       <Toolbar>
-        <SegmentedControl<View> label="Monitoring view" value={view} onChange={setView} items={[
-          { value: 'active', label: `Active${counts ? ` (${lists.active.length})` : ''}` },
-          { value: 'expiry', label: `Expiry & renewal${monitoring ? ` (${expiry.length})` : ''}` },
-          { value: 'suspended', label: `Suspended${counts ? ` (${lists.suspended.length})` : ''}` },
-          { value: 'withdrawn', label: `Withdrawn${counts ? ` (${lists.withdrawn.length})` : ''}` },
-          { value: 'status', label: 'Status history' },
-          { value: 'changes', label: 'Change history' },
-        ]} />
         {monitoring && view === 'expiry' && <span className="text-caption text-ink-muted">Reminder {monitoring.reminderDays} days before expiry</span>}
       </Toolbar>
       <Card className="overflow-hidden">

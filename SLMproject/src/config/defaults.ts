@@ -93,17 +93,17 @@ export const defaultConfig = (): ConfigState => ({
     supplierStatuses: items(['Draft', 'Pending', 'Active', 'Suspended', 'Rejected'], true),
   },
   taskTypes: [
-    { id: 'tt-form', name: 'Complete form or questionnaire', reviewWorkflow: 'Single reviewer', reviewerRole: 'Supplier Manager', dueDays: 14, reminderDaysBefore: 3, allowReturn: true, active: true },
-    { id: 'tt-doc', name: 'Upload document', reviewWorkflow: 'Single reviewer', reviewerRole: 'Quality Analyst', dueDays: 10, reminderDaysBefore: 3, allowReturn: true, active: true },
-    { id: 'tt-learn', name: 'E-learning', reviewWorkflow: 'Auto-accept', reviewerRole: '', dueDays: 30, reminderDaysBefore: 7, allowReturn: false, active: true },
-    { id: 'tt-consent', name: 'Consent and policy acknowledgement', reviewWorkflow: 'Auto-accept', reviewerRole: '', dueDays: 7, reminderDaysBefore: 2, allowReturn: false, active: true },
-    { id: 'tt-cap', name: 'Capability information', reviewWorkflow: 'Two-step review', reviewerRole: 'Central Authority', secondReviewerRole: 'Buyer', dueDays: 21, reminderDaysBefore: 5, allowReturn: true, active: true },
+    { id: 'tt-form', name: 'Complete form or questionnaire', reviewWorkflow: 'Single reviewer', reviewerRole: 'Supplier Manager', dueDays: 14, reminderDaysBefore: 3, allowReturn: true, destination: 'Supplier profile', active: true },
+    { id: 'tt-doc', name: 'Upload document', reviewWorkflow: 'Single reviewer', reviewerRole: 'Quality Analyst', dueDays: 10, reminderDaysBefore: 3, allowReturn: true, destination: 'Document renewal', active: true },
+    { id: 'tt-learn', name: 'E-learning', reviewWorkflow: 'Auto-accept', reviewerRole: '', dueDays: 30, reminderDaysBefore: 7, allowReturn: false, destination: 'Supplier profile', active: true },
+    { id: 'tt-consent', name: 'Consent and policy acknowledgement', reviewWorkflow: 'Auto-accept', reviewerRole: '', dueDays: 7, reminderDaysBefore: 2, allowReturn: false, destination: 'Supplier profile', active: true },
+    { id: 'tt-cap', name: 'Capability information', reviewWorkflow: 'Two-step review', reviewerRole: 'Central Authority', secondReviewerRole: 'Buyer', dueDays: 21, reminderDaysBefore: 5, allowReturn: true, destination: 'Capability list', active: true },
   ],
   taskTemplates: [
     { id: 'tm-1', name: 'Company profile update', taskTypeId: 'tt-form', instructions: 'Review and update your company profile.', requiredForms: 'Company profile form', requiredDocuments: '', active: true },
     { id: 'tm-2', name: 'ISO certificate renewal', taskTypeId: 'tt-doc', instructions: 'Upload a valid ISO certificate.', requiredForms: '', requiredDocuments: 'ISO certificate', active: true },
     { id: 'tm-3', name: 'Code of conduct acknowledgement', taskTypeId: 'tt-consent', instructions: 'Read and accept the supplier code of conduct.', requiredForms: '', requiredDocuments: '', active: true },
-    { id: 'tm-4', name: 'Qualification information', taskTypeId: 'tt-form', instructions: 'Complete the qualification questionnaire and attach the supporting documents.', requiredForms: 'Qualification form', requiredDocuments: 'Certificates', active: true },
+    { id: 'tm-4', name: 'Qualification information', taskTypeId: 'tt-form', instructions: 'Complete the qualification questionnaire and attach the supporting documents.', requiredForms: 'Qualification form', requiredDocuments: 'Certificates', destination: 'Qualification list', active: true },
     { id: 'tm-5', name: 'Skill rating self-assessment', taskTypeId: 'tt-cap', instructions: 'Rate your skill level for each skill category and attach evidence.', requiredForms: 'Skill rating form', requiredDocuments: '', active: true },
     { id: 'tm-6', name: 'Product information', taskTypeId: 'tt-cap', instructions: 'Provide your product categories, range and specifications.', requiredForms: 'Product information form', requiredDocuments: 'Product specification', active: true },
     { id: 'tm-7', name: 'Rate card submission', taskTypeId: 'tt-cap', instructions: 'Submit your current rate card.', requiredForms: 'Rate card form', requiredDocuments: '', active: true },
@@ -127,6 +127,14 @@ export const defaultConfig = (): ConfigState => ({
   triggers: triggers(),
   templates: templates(),
   access: access(),
+  avlAccess: {
+    Admin: { view: true, export: true },
+    Buyer: { view: true, export: true },
+    Supplier: { view: true, export: true },
+    Coordinator: { view: false, export: false },
+    Assessor: { view: false, export: false },
+    Approver: { view: false, export: false },
+  },
 });
 
 export const LIST_LABELS: Record<ListKey, string> = {

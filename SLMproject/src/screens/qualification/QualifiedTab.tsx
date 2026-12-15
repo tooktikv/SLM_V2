@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { Actor } from '../../qsl/types';
-import { SegmentedControl } from '../../components/ui';
+import { Tabs } from '../../components/ui';
 import { CapabilityTab } from './CapabilityTab';
 import { HistoryTab } from './History';
 
@@ -13,7 +13,7 @@ export function QualifiedTab({ actor, onOpen, onProfile, actions }: { actor: Act
 
   return (
     <div className="space-y-4">
-      <SegmentedControl<View> label="Qualified list view" value={view} onChange={setView} items={[{ value: 'qualified', label: 'Qualified & capability' }, { value: 'history', label: 'History' }]} />
+      <Tabs<View> label="Qualified list view" value={view} onChange={setView} items={[{ value: 'qualified', label: 'Qualified & capability' }, { value: 'history', label: 'History' }]} />
       {view === 'qualified' ? <CapabilityTab actor={actor} onOpen={onOpen} onProfile={onProfile} actions={actions} /> : <HistoryTab actor={actor} onOpen={onOpen} />}
     </div>
   );

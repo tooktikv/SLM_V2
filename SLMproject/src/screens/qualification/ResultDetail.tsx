@@ -152,7 +152,7 @@ export function ResultDetail({ actor, id, onOpen, onContinue, onReassess, onProf
               {data.otherRounds.map(item => (
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                   <div><div className="text-body font-medium text-ink">{item.qslNo}</div><div className="text-caption text-ink-muted">Round {item.round} · {item.statusLabel}</div></div>
-                  <div className="flex items-center gap-3"><ResultBadge result={item.result} /><Button variant="link" onClick={() => onOpen(item.id)}>Open</Button></div>
+                  <div className="flex items-center gap-3"><ResultBadge result={item.result} /><Button variant="link" onClick={() => onOpen(item.id)}>View</Button></div>
                 </div>
               ))}
               {!data.otherRounds.length && <div className="px-5 py-4 text-caption text-ink-muted">No other rounds</div>}

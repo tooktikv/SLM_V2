@@ -185,12 +185,12 @@ export function Stepper({ steps, compact, className }: { steps: { label: string;
   );
 }
 
-export function DetailGrid({ items, columns = 2, className }: { items: { label: string; value: ReactNode; wide?: boolean }[]; columns?: 1 | 2; className?: string }) {
+export function DetailGrid({ items, columns = 2, className }: { items: { label: string; value: ReactNode; wide?: boolean }[]; columns?: 1 | 2 | 3; className?: string }) {
   useT();
   return (
-    <dl className={cx('grid gap-x-8 gap-y-4', columns === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1', className)}>
+    <dl className={cx('grid gap-x-8 gap-y-4', columns === 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : columns === 2 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1', className)}>
       {items.map(item => (
-        <div key={item.label} className={cx(item.wide && columns === 2 && 'sm:col-span-2')}>
+        <div key={item.label} className={cx(item.wide && columns === 2 && 'sm:col-span-2', item.wide && columns === 3 && 'sm:col-span-2 lg:col-span-3')}>
           <dt className="text-micro font-semibold uppercase tracking-wide text-ink-muted">{tx(item.label)}</dt>
           <dd className="mt-1 text-body text-ink">{tx(item.value)}</dd>
         </div>

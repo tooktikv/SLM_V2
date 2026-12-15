@@ -50,6 +50,9 @@ export const UserPlusIcon = createIcon(
   </>,
 );
 
+export const StarIcon = createIcon(<path d="m12 3 2.8 5.7 6.3.9-4.55 4.44 1.07 6.26L12 17.35l-5.62 2.95 1.07-6.26L2.9 9.6l6.3-.9Z" />);
+export const FlagIcon = createIcon(<><path d="M5 21V4m0 0c5-4 9 4 14 0v10c-5 4-9-4-14 0" /></>);
+
 export const BadgeCheckIcon = createIcon(
   <>
     <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z" />
@@ -76,6 +79,13 @@ export const ClipboardCheckIcon = createIcon(
     <rect width="8" height="4" x="8" y="2" rx="1" />
     <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
     <path d="m9 14 2 2 4-4" />
+  </>,
+);
+
+export const CheckSquareIcon = createIcon(
+  <>
+    <path d="m9 11 3 3L22 4" />
+    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
   </>,
 );
 
@@ -132,10 +142,16 @@ export const SearchIcon = createIcon(
   </>,
 );
 
+export const EyeIcon = createIcon(
+  <>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </>,
+);
+
 export const UploadIcon = createIcon(<path d="M12 16V4m0 0 4 4m-4-4L8 8M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />);
 export const SparklesIcon = createIcon(<path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3zM19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7L19 15z" />);
 export const ArrowLeftIcon = createIcon(<path d="m12 19-7-7 7-7M19 12H5" />);
-export const ArrowRightIcon = createIcon(<path d="M5 12h14m-7-7 7 7-7 7" />);
 export const ChevronRightIcon = createIcon(<path d="m9 18 6-6-6-6" />);
 export const ChevronLeftIcon = createIcon(<path d="m15 18-6-6 6-6" />);
 export const ChevronDownIcon = createIcon(<path d="m6 9 6 6 6-6" />);

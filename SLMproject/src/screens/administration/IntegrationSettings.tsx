@@ -4,7 +4,7 @@ import {
 } from '../../integration';
 import type { Direction, SystemConfig, SystemId, TxStatus } from '../../integration';
 import { useIntegrationRevision } from '../../integration/useIntegration';
-import { Badge, Button, Callout, Card, CardBody, CardHeader, Checkbox, EmptyState, Field, HeadRow, Input, KpiCard, KpiGrid, SearchInput, SegmentedControl, Select, Table, TableContainer, Td, Toolbar, Tr, type Tone } from '../../components/ui';
+import { Badge, Button, Callout, Card, CardBody, CardHeader, Checkbox, EmptyState, Field, HeadRow, Input, KpiCard, KpiGrid, SearchInput, Tabs, Select, Table, TableContainer, Td, Toolbar, Tr, type Tone } from '../../components/ui';
 
 type View = 'connections' | 'mapping' | 'sync' | 'logs';
 const when = (value: string) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -136,7 +136,7 @@ export default function IntegrationSettings() {
 
   return (
     <div className="space-y-4">
-      <SegmentedControl<View> label="Integration settings" value={view} onChange={next => { setView(next); setNotice(null); }} items={[
+      <Tabs<View> label="Integration settings" value={view} onChange={next => { setView(next); setNotice(null); }} items={[
         { value: 'connections', label: 'Connections' }, { value: 'mapping', label: 'Data mapping' }, { value: 'sync', label: 'Sync & retry' }, { value: 'logs', label: 'Logs' },
       ]} />
       <Callout tone="info" compact>These integrations run on a mock adapter inside this prototype. No data leaves the browser until a live adapter is connected.</Callout>

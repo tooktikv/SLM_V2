@@ -13,7 +13,7 @@ const supplierOf = (id: string) => suppliers.find(item => item.id === id);
 const PREVIEW = 8;
 
 // Sourcing team view: which suppliers were marked, shortlisted, reviewed and finally selected or not.
-export default function SourcingDashboard() {
+export default function SourcingDashboard({ view = 'suppliers' }: { view?: 'suppliers' | 'activity' }) {
   useSourcingRevision();
   const [stage, setStage] = useState<'All' | SourcingStage>('All');
   const [search, setSearch] = useState('');
@@ -26,6 +26,9 @@ export default function SourcingDashboard() {
 
   const summary = getSourcingSummary();
   const categories = [...new Set(suppliers.map(item => item.category))].sort();
+  // Future access rule: show only suppliers selected from the directory by sourcing
+  // and belonging to the user's tradable categories or assigned portfolio. The demo
+  // has no authenticated user/category-portfolio scope, so this is not enforced yet.
   const rows = listSourcing({ stage: stage === 'All' ? undefined : stage, assignee: assignee || undefined, search }).flatMap(record => {
     const supplier = supplierOf(record.supplierId);
     return supplier && (!category || supplier.category === category) ? [{ record, supplier }] : [];
@@ -35,6 +38,7 @@ export default function SourcingDashboard() {
 
   return (
     <div className="space-y-5">
+      {view === 'suppliers' && <>
       <KpiGrid cols={6}>
         <KpiCard label="Total suppliers" value={summary.total} note="All suppliers in sourcing" tone="brand" size="md" />
         <KpiCard label="Interested" value={summary.byStage.Interested} note="Marked by the team" tone="info" size="md" />
@@ -50,7 +54,7 @@ export default function SourcingDashboard() {
             items={[{ value: 'All', label: `All (${summary.total})` }, ...sourcingStages.map(name => ({ value: name, label: `${name} (${summary.byStage[name]})` }))]} />
         </div>
         <div className="border-b border-line-subtle p-4">
-          <Toolbar title="Sourcing suppliers" description={`${rows.length} of ${summary.total} suppliers`}
+          <Toolbar title="My supplier" description={`${rows.length} of ${summary.total} suppliers`}
             actions={
               <ExportButton filename="slm-sourcing-suppliers" columns={['Supplier ID', 'Supplier', 'Category', 'Risk', 'Sourcing stage', 'Responsible', 'Marked by', 'Marked on', 'Last update']} rows={rows.map(({ record, supplier }) => [supplier.id, supplier.name, supplier.category, supplier.risk, record.stage, record.assignee, record.interestedBy, formatDay(record.interestedAt), formatDay(record.updatedAt)])} />}>
             <SearchInput placeholder="Search supplier, ID or person" value={search} onChange={event => setSearch(event.target.value)} />
@@ -77,8 +81,9 @@ export default function SourcingDashboard() {
         </TableContainer>
         {rows.length === 0 && <EmptyState title="No suppliers in this view" description="Add a supplier from the directory to start tracking it here." />}
       </Card>
+      </>}
 
-      <Card className="overflow-hidden">
+      {view === 'activity' && <Card className="overflow-hidden">
         <div className="border-b border-line-subtle p-4">
           <Toolbar title="Sourcing activity history" description="Interest, selection, review and decision records"
             actions={<ExportButton filename="slm-sourcing-activity" columns={['When', 'Supplier ID', 'Supplier', 'Activity', 'By', 'Note']} rows={activity.map(item => [formatStamp(item.at), item.supplierId, supplierOf(item.supplierId)?.name, activityLabel(item), item.by, item.note])} />}>
@@ -109,7 +114,7 @@ export default function SourcingDashboard() {
             <Button size="sm" variant="ghost" onClick={() => setShowAll(current => !current)}>{showAll ? 'Show fewer' : `Show all ${activity.length} activities`}</Button>
           </div>
         )}
-      </Card>
+      </Card>}
 
       {managing && <SourcingModal supplier={managing} onClose={() => setManaging(null)} />}
     </div>

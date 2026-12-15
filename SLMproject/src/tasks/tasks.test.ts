@@ -2,7 +2,7 @@ import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resetIntegration, listTransactions, updateSystem } from '../integration/index.ts';
 import { resetConfig, updateConfig } from '../config/index.ts';
-import { TaskError, assignTask, completeTask, createTask, getTask, getTaskSummary, listTasks, resendToPortal, resetTasks, reviewTask, simulatePortalResponse, startReview, statusOf } from './index.ts';
+import { TaskError, assignTask, completeTask, createTask, destinationOf, getTask, getTaskSummary, listTasks, resendToPortal, resetTasks, reviewTask, simulatePortalResponse, startReview, statusOf } from './index.ts';
 
 const buyer = { name: 'Buyer', role: 'Buyer' };
 const rejects = (code: string, fn: () => unknown) => assert.throws(fn, (error: unknown) => error instanceof TaskError && error.code === code, `expected ${code}`);
@@ -77,5 +77,17 @@ describe('Review workflow per task type', () => {
     const late = assignTask(buyer, createTask(buyer, { supplierId: 'SUP-0034', templateId: 'tm-1' }).id);
     assert.equal(statusOf({ ...getTask(late.id), dueDate: '2020-01-01' }), 'Overdue');
     assert.equal(listTasks({ search: 'sup-0034' }).length, 2);
+  });
+});
+
+describe('Module a task opens', () => {
+  it('uses the template choice, then the task type, and follows later settings changes', () => {
+    const qualification = createTask(buyer, { supplierId: 'SUP-0034', templateId: 'tm-4' });
+    const document = createTask(buyer, { supplierId: 'SUP-0034', templateId: 'tm-2' });
+    const capability = createTask(buyer, { supplierId: 'SUP-0034', templateId: 'tm-5' });
+    const adHoc = createTask(buyer, { supplierId: 'SUP-0034', taskTypeId: 'tt-learn', title: 'Safety course' });
+    assert.deepEqual([qualification, document, capability, adHoc].map(destinationOf), ['Qualification list', 'Document renewal', 'Capability list', 'Supplier profile']);
+    updateConfig('taskTypes', draft => { draft.find(item => item.id === 'tt-doc')!.destination = 'Supplier profile'; }, 'change');
+    assert.equal(destinationOf(getTask(document.id)), 'Supplier profile');
   });
 });

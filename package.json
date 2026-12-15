@@ -1,0 +1,13 @@
+{
+  "name": "slm-workspace",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm install --prefix SLMproject",
+    "dev": "npm run dev --prefix SLMproject --",
+    "build": "npm run build --prefix SLMproject --",
+    "typecheck": "npm run typecheck --prefix SLMproject --",
+    "test": "npm test --prefix SLMproject --",
+    "preview": "npm run preview --prefix SLMproject --",
+    "format": "npm run format --prefix SLMproject --"
+  }
+}

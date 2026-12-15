@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ACTIONS, ADMIN_ROLES, MENUS, getConfig, updateConfig } from '../../config';
+import { ACTIONS, ADMIN_ROLES, AVL_ROLES, MENUS, getConfig, updateConfig } from '../../config';
 import type { AccessSettings, RoleAccess } from '../../config';
 import { Button, Callout, Card, CardHeader, Checkbox, HeadRow, Select, Table, TableContainer, Td, Tr } from '../../components/ui';
 import { NoticeBox, useAction, useConfigRevision } from './shared';
@@ -11,6 +11,7 @@ export default function AccessSettings() {
   useConfigRevision();
   const { notice, run } = useAction();
   const [access, setAccess] = useState<AccessSettings>(() => getConfig('access'));
+  const [avlAccess, setAvlAccess] = useState(() => getConfig('avlAccess'));
   const patch = (role: string, change: Partial<RoleAccess>) => setAccess(current => ({ ...current, [role]: { ...current[role], ...change } }));
   const toggle = (role: string, group: 'menus' | 'actions', key: string, value: boolean) => patch(role, { [group]: { ...access[role][group], [key]: value } } as Partial<RoleAccess>);
   const save = () => run(() => { updateConfig('access', draft => { Object.assign(draft, access); }, 'Role permissions updated'); }, 'Permissions saved');
@@ -29,6 +30,22 @@ export default function AccessSettings() {
             ))}</tbody>
           </Table>
         </TableContainer>
+      </Card>
+      <Card className="overflow-hidden">
+        <CardHeader title="AVL permissions" description="Demo permissions for viewing and exporting AVL. Supplier users see only their own company." />
+        <TableContainer>
+          <Table minWidth={500}>
+            <HeadRow columns={['Role', 'View AVL', 'Export AVL']} />
+            <tbody>{AVL_ROLES.map(role => (
+              <Tr key={role}>
+                <Td className="font-medium text-ink">{role}</Td>
+                <Td><Checkbox aria-label={`${role}: View AVL`} checked={avlAccess[role].view} disabled={role === 'Admin'} onChange={event => setAvlAccess(current => ({ ...current, [role]: { view: event.target.checked, export: event.target.checked && current[role].export } }))} /></Td>
+                <Td><Checkbox aria-label={`${role}: Export AVL`} checked={avlAccess[role].export} disabled={role === 'Admin' || !avlAccess[role].view} onChange={event => setAvlAccess(current => ({ ...current, [role]: { ...current[role], export: event.target.checked } }))} /></Td>
+              </Tr>
+            ))}</tbody>
+          </Table>
+        </TableContainer>
+        <div className="flex justify-end border-t border-line-subtle px-5 py-3"><Button variant="primary" onClick={() => run(() => { updateConfig('avlAccess', draft => { Object.assign(draft, avlAccess); }, 'AVL permissions updated'); }, 'Permissions saved')}>Save AVL permissions</Button></div>
       </Card>
       <Card className="overflow-hidden">
         <CardHeader title="Action permissions and organization access" />

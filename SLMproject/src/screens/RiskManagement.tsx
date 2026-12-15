@@ -1,235 +1,268 @@
+import { useState } from 'react';
 import Header from '../components/Header';
 import StatusBadge from '../components/StatusBadge';
 import ExportButton from '../components/ExportButton';
-import { useState } from 'react';
-import { suppliers, type Supplier } from '../data/suppliers';
+import { suppliers } from '../data/suppliers';
+import { complianceCompanies } from '../data/compliance';
+import { audits } from '../data/audits';
+import { listCars, useCars } from '../data/cars';
+import { buildSupplierRiskRows, riskDimensions, summarizeProductRisks, type RiskDimension } from '../data/supplierRisk';
 import { useNavigation } from '../NavigationContext';
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, Page, PageContent, SearchInput, Select, Table, TableContainer, Td, Toolbar, Tr, cx, type Tone } from '../components/ui';
+import { useT } from '../i18n';
+import { Badge, Button, Card, CardBody, CardHeader, DetailGrid, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, Modal, Page, PageContent, SearchInput, Select, Table, TableContainer, Td, Th, Toolbar, Tr, cx, type Tone } from '../components/ui';
 
-const riskSuppliers = [
-  { name: 'Titan Industries Ltd', id: 'SUP-0012', overall: 'Critical', score: 91, financial: 'High', operational: 'Critical', quality: 'Medium', esg: 'High', cyber: 'Low', trend: '↑', owner: 'S. Chen' },
-  { name: 'Chemcore Solutions', id: 'SUP-0118', overall: 'High Risk', score: 78, financial: 'Medium', operational: 'High', quality: 'High', esg: 'Critical', cyber: 'Low', trend: '↑', owner: 'R. Okafor' },
-  { name: 'GlobalTech Mfg', id: 'SUP-0051', overall: 'High Risk', score: 74, financial: 'Low', operational: 'Medium', quality: 'High', esg: 'Medium', cyber: 'High', trend: '→', owner: 'L. Torres' },
-  { name: 'SteelForce Europe', id: 'SUP-0142', overall: 'High Risk', score: 71, financial: 'High', operational: 'High', quality: 'Low', esg: 'Low', cyber: 'Low', trend: '↓', owner: 'L. Torres' },
-  { name: 'Apex Components', id: 'SUP-0034', overall: 'Medium Risk', score: 52, financial: 'Low', operational: 'Medium', quality: 'Medium', esg: 'Low', cyber: 'Medium', trend: '↑', owner: 'M. Patel' },
+const riskLevels: { level: string; label: string; tone: Tone; bar: string; cell: string }[] = [
+  { level: 'Critical', label: 'Critical', tone: 'danger', bar: 'bg-danger-700', cell: 'bg-danger-700 text-white' },
+  { level: 'High Risk', label: 'High', tone: 'danger', bar: 'bg-danger-500', cell: 'bg-danger-500 text-white' },
+  { level: 'Medium Risk', label: 'Medium', tone: 'warning', bar: 'bg-warning-500', cell: 'bg-warning-200 text-ink' },
+  { level: 'Low Risk', label: 'Low', tone: 'success', bar: 'bg-success-500', cell: 'bg-success-200 text-ink' },
 ];
-
-const categories = [
-  { cat: 'Financial', crit: 3, high: 8, med: 24, low: 64 },
-  { cat: 'Operational', crit: 2, high: 12, med: 31, low: 55 },
-  { cat: 'Quality', crit: 4, high: 9, med: 28, low: 59 },
-  { cat: 'Delivery', crit: 1, high: 6, med: 19, low: 74 },
-  { cat: 'Cybersecurity', crit: 0, high: 4, med: 15, low: 81 },
-  { cat: 'ESG', crit: 5, high: 14, med: 22, low: 59 },
-  { cat: 'Regulatory', crit: 1, high: 7, med: 20, low: 72 },
-  { cat: 'Geopolitical', crit: 2, high: 10, med: 18, low: 70 },
-];
-
-const heatmapData = [
-  [0,1,2,3,2],
-  [1,2,3,4,3],
-  [2,3,3,3,2],
-  [1,2,2,3,2],
-  [0,1,1,2,1],
-];
-
-const levelColor = ['bg-success-50', 'bg-success-200', 'bg-warning-200', 'bg-danger-600', 'bg-danger-700'];
-const levelText = ['text-ink-soft', 'text-ink', 'text-ink', 'text-white', 'text-white'];
-const levelLabels = ['Very Low', 'Low', 'Medium', 'High', 'Critical'];
-const impactLabels = ['Very High', 'High', 'Med', 'Low', 'Very Low'];
-const likelihoodLabels = ['Unlikely', 'Possible', 'Likely', 'Very Likely', 'Certain'];
-
-const riskDetail = [
-  { risk: 'Debt-to-equity ratio increased to 3.2x (Q3 2024)', severity: 'Critical', impact: 'Supply continuity', mitigation: 'Monitor quarterly financials, prepare backup supplier', owner: 'S. Chen', due: 'Oct 15', supplier: 'Titan Industries' },
-  { risk: 'ESG audit failed — hazardous waste disposal non-compliance', severity: 'Critical', impact: 'Regulatory fine, reputational', mitigation: 'Immediate CAR required, site audit scheduled Nov 2024', owner: 'R. Okafor', due: 'Nov 1', supplier: 'Chemcore Solutions' },
-  { risk: 'Single-source dependency — 68% of ball bearing supply', severity: 'High', impact: 'Production halt risk', mitigation: 'Dual-source strategy in progress', owner: 'L. Torres', due: 'Dec 31', supplier: 'GlobalTech Mfg' },
-];
-
-// MOCK: score per supplier master risk label until the risk provider is connected.
-const scoreOf = (supplier: Supplier) => (supplier.risk === 'Critical' ? 78 : supplier.risk === 'High Risk' ? 68 : supplier.risk === 'Medium Risk' ? 46 : 24);
-const levelTone = (risk: string): Tone => (risk === 'Critical' || risk === 'High Risk' ? 'danger' : 'warning');
-const riskLevels = ['Critical', 'High Risk', 'Medium Risk'];
-
-const trendTone: Record<string, string> = { '↑': 'text-danger-600', '↓': 'text-success-600', '→': 'text-ink-muted' };
-const trendLabel: Record<string, string> = { '↑': 'Trending up', '↓': 'Trending down', '→': 'Stable' };
-
-function RiskCell({ level, label }: { level: number; label: string }) {
-  return (
-    <div role="img" aria-label={`${label}: ${levelLabels[level]}`} className={cx('flex h-10 items-center justify-center rounded-sm text-micro font-semibold', levelColor[level], levelText[level])}>
-      {['VL','L','M','H','C'][level]}
-    </div>
-  );
-}
 
 export default function RiskManagement() {
-  const { openSupplier } = useNavigation();
+  const t = useT();
+  const { openSupplier, openAudit, openCar } = useNavigation();
+  useCars();
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
   const [level, setLevel] = useState('');
-  const openSupplierByName = (name: string) => {
-    const supplier = suppliers.find(item => item.name.startsWith(name) || name.startsWith(item.name.split(' ')[0]));
-    if (supplier) openSupplier(supplier, 'Risk');
-  };
-  const count = (label: string) => suppliers.filter(supplier => supplier.risk === label).length;
-  const kpis: { l: string; v: number; tone: Tone }[] = [
-    { l: 'Critical Risk', v: count('Critical'), tone: 'danger' },
-    { l: 'High Risk', v: count('High Risk'), tone: 'danger' },
-    { l: 'Medium Risk', v: count('Medium Risk'), tone: 'warning' },
-    { l: 'Low Risk', v: count('Low Risk'), tone: 'success' },
-    { l: 'Trending Up', v: riskSuppliers.filter(item => item.trend === '↑').length, tone: 'danger' },
-  ];
-  // Suppliers that carry a risk (anything above Low), highest score first.
-  const atRisk = suppliers.filter(supplier => riskLevels.includes(supplier.risk)).sort((a, b) => scoreOf(b) - scoreOf(a));
-  const listed = atRisk
-    .filter(supplier => !level || supplier.risk === level)
-    .filter(supplier => [supplier.name, supplier.id, supplier.category, supplier.owner].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const [dimension, setDimension] = useState('');
+  const [selectedId, setSelectedId] = useState<string>();
+  const rows = buildSupplierRiskRows(suppliers, complianceCompanies, audits, listCars());
+  const categories = [...new Set(suppliers.map(supplier => supplier.category))].sort();
+  const filtered = rows.filter(row =>
+    (!category || row.supplier.category === category)
+    && (!level || row.supplier.risk === level)
+    && (!dimension || row.dimensions.some(item => item === dimension))
+    && [row.supplier.name, row.supplier.id, row.supplier.category, ...(row.supplier.productTypes ?? []), row.supplier.owner].join(' ').toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const summary = summarizeProductRisks(filtered);
+  const listed = filtered.filter(row => row.atRisk).sort((a, b) => {
+    const levels = riskLevels.map(item => item.level);
+    return levels.indexOf(a.supplier.risk) - levels.indexOf(b.supplier.risk) || b.dimensions.length - a.dimensions.length || a.supplier.name.localeCompare(b.supplier.name);
+  });
+  const selected = rows.find(row => row.supplier.id === selectedId);
+  const totalFor = (key: RiskDimension) => filtered.filter(row => row.dimensions.includes(key)).length;
+  const columns = ['Supplier', 'Product category', 'Risk level', 'Qualification', 'Documents', 'Audit findings', 'Open CAR / CAP', 'Elevated residual results', 'Owner'];
+  const exportRows = listed.map(row => [
+    row.supplier.name, row.supplier.category, row.supplier.risk, row.qualification ?? 'No data',
+    row.documentIssues?.length ?? 'No data', row.findings.length, row.openCars.length, row.hasResidual ? row.residuals.length : 'No data', row.supplier.owner,
+  ]);
+  const signalCount = (count: number | undefined) => count === undefined
+    ? <span className="text-caption text-ink-muted">{t('No data')}</span>
+    : <Badge small tone={count ? 'warning' : 'neutral'}>{count}</Badge>;
 
   return (
     <Page>
       <Header breadcrumb={['Monitor', 'Risk Management']} title="Risk Overview" />
       <PageContent>
-
-        {/* KPI Row */}
+        <p className="text-caption text-ink-muted">{t('Consolidated internal SLM risk signals by supplier product category. Filters apply to all summaries and supplier records.')}</p>
         <KpiGrid cols={5}>
-          {kpis.map(s => <KpiCard key={s.l} label={s.l} value={s.v} tone={s.tone} />)}
+          {riskLevels.map(item => <KpiCard key={item.level} label={item.level} value={filtered.filter(row => row.supplier.risk === item.level).length} note="Supplier master risk level" tone={item.tone} />)}
+          <KpiCard label="Suppliers with risk" value={listed.length} note="Unique suppliers, not issue counts" tone="brand" />
         </KpiGrid>
 
         <Grid cols={3}>
-          {/* Risk by category */}
           <Card>
-            <CardHeader title="Risk by Category" />
+            <CardHeader title="Risk by product category" />
             <CardBody>
               <div className="space-y-3">
-                {categories.map(c => (
-                  <div key={c.cat}>
-                    <div className="mb-1.5 flex justify-between">
-                      <span className="text-caption text-ink-soft">{c.cat}</span>
-                      <span className="text-caption font-semibold text-danger-700">{c.crit > 0 ? `${c.crit} Critical` : `${c.high} High`}</span>
+                {summary.map(group => (
+                  <div key={group.category}>
+                    <div className="mb-1.5 flex items-center justify-between gap-2 text-caption">
+                      <span className="text-ink-soft">{t(group.category)}</span>
+                      <span className="font-semibold tabular-nums text-ink">{group.atRisk} / {group.total}</span>
                     </div>
-                    <div className="flex h-2 gap-px overflow-hidden rounded-full" aria-hidden="true">
-                      <div className="rounded-l-full bg-danger-700" style={{ width: `${c.crit}%` }} />
-                      <div className="bg-danger-500" style={{ width: `${c.high}%` }} />
-                      <div className="bg-warning-500" style={{ width: `${c.med}%` }} />
-                      <div className="flex-1 rounded-r-full bg-success-500" />
+                    <div role="img" aria-label={`${t(group.category)}: ${riskLevels.map(item => `${t(item.label)} ${filtered.filter(row => row.supplier.category === group.category && row.supplier.risk === item.level).length}`).join(', ')}`} className="flex h-2 overflow-hidden rounded-full bg-sunken">
+                      {riskLevels.map(item => {
+                        const count = filtered.filter(row => row.supplier.category === group.category && row.supplier.risk === item.level).length;
+                        return <div key={item.level} className={item.bar} style={{ width: `${count / group.total * 100}%` }} />;
+                      })}
                     </div>
                   </div>
                 ))}
               </div>
+              {summary.length === 0 && <EmptyState title="No suppliers match these filters" />}
+              <p className="mt-3 text-caption text-ink-muted">{t('At-risk suppliers / total suppliers. Bars show supplier master risk levels.')}</p>
+              <div className="mt-3 flex flex-wrap gap-3 border-t border-line-subtle pt-3">
+                {riskLevels.map(item => <span key={item.level} className="flex items-center gap-1.5 text-caption text-ink-muted"><span aria-hidden="true" className={cx('h-2.5 w-2.5 rounded-sm', item.bar)} />{t(item.label)}</span>)}
+              </div>
             </CardBody>
           </Card>
 
-          {/* Heatmap */}
           <Card>
-            <CardHeader title="Risk Heatmap" />
+            <CardHeader title="Risk Heatmap" description="Unique suppliers per dimension and master risk level" />
             <CardBody>
-              <div className="flex gap-2">
-                <div className="grid grid-rows-5 gap-1 pt-7">
-                  {impactLabels.map(l => (
-                    <div key={l} className="flex h-10 w-14 items-center justify-end pr-1 text-micro text-ink-muted">{l}</div>
-                  ))}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="mb-1 grid h-6 grid-cols-5 gap-1">
-                    {likelihoodLabels.map(l => (
-                      <div key={l} className="text-center text-micro leading-tight text-ink-muted">{l}</div>
-                    ))}
-                  </div>
-                  <div className="space-y-1">
-                    {heatmapData.map((row, ri) => (
-                      <div key={ri} className="grid grid-cols-5 gap-1">
-                        {row.map((cell, ci) => (
-                          <RiskCell key={ci} level={cell} label={`Impact ${impactLabels[ri]}, likelihood ${likelihoodLabels[ci]}`} />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-subtle pt-3">
-                {levelLabels.map((l, i) => (
-                  <div key={l} className="flex items-center gap-1.5">
-                    <div aria-hidden="true" className={cx('h-3 w-3 rounded-sm border border-line', levelColor[i])} />
-                    <span className="text-caption text-ink-muted">{l}</span>
+              <div className="grid grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))] gap-1">
+                <span />
+                {riskLevels.map(item => <div key={item.level} className="flex items-end justify-center pb-1 text-center text-micro text-ink-muted">{t(item.label)}</div>)}
+                {riskDimensions.map(item => (
+                  <div key={item} className="contents">
+                    <div className="flex min-h-10 items-center text-micro text-ink-muted">{t(item)}</div>
+                    {riskLevels.map(risk => {
+                      const count = filtered.filter(row => row.dimensions.includes(item) && row.supplier.risk === risk.level).length;
+                      return <div key={risk.level} role="img" aria-label={`${t(item)} · ${t(risk.label)}: ${count}`} className={cx('flex min-h-10 items-center justify-center rounded-sm text-caption font-semibold tabular-nums', count ? risk.cell : 'bg-sunken text-ink-muted')}>{count}</div>;
+                    })}
                   </div>
                 ))}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-line-subtle pt-3">
+                {riskDimensions.map(item => <Badge key={item} small tone={totalFor(item) ? 'warning' : 'neutral'}>{t(item)} · {totalFor(item)}</Badge>)}
               </div>
             </CardBody>
           </Card>
 
-          {/* Top risk suppliers */}
           <Card>
             <CardHeader title="Top Risk Suppliers" />
             <CardBody className="space-y-1 p-3">
-              {riskSuppliers.slice(0,5).map((s, i) => (
-                <button key={i} type="button" onClick={() => openSupplierByName(s.name)} className="flex w-full items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-canvas">
-                  <div className={cx('w-7 text-center text-body font-semibold tabular-nums', s.score >= 80 ? 'text-danger-700' : s.score >= 60 ? 'text-warning-700' : 'text-success-700')}>{s.score}</div>
+              {listed.slice(0, 5).map(row => (
+                <button key={row.supplier.id} type="button" onClick={() => setSelectedId(row.supplier.id)} className="flex w-full items-center gap-3 rounded-control p-2 text-left transition-colors hover:bg-canvas">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-body font-medium text-ink">{s.name}</div>
-                    <div className="text-caption text-ink-muted">{s.owner}</div>
+                    <div className="truncate text-body font-medium text-ink">{row.supplier.name}</div>
+                    <div className="text-caption text-ink-muted">{t(row.supplier.category)} · {row.supplier.owner}</div>
                   </div>
-                  <span role="img" aria-label={trendLabel[s.trend]} className={cx('text-body font-semibold', trendTone[s.trend])}>{s.trend}</span>
-                  <StatusBadge status={s.overall} small />
+                  <StatusBadge status={row.supplier.risk} small />
                 </button>
               ))}
+              {listed.length === 0 && <EmptyState title="No suppliers with risk in this scope" />}
             </CardBody>
           </Card>
         </Grid>
 
-        {/* Risk Detail Table */}
-        <Card className="overflow-hidden">
-          <CardHeader title="Risk Register — Critical & High" actions={<ExportButton filename="slm-risk-register" columns={['Supplier', 'Risk', 'Severity', 'Impact', 'Mitigation', 'Owner', 'Due date']} rows={riskDetail.map(r => [r.supplier, r.risk, r.severity, r.impact, r.mitigation, r.owner, r.due])} />} />
-          <TableContainer>
-            <Table minWidth={960}>
-              <HeadRow columns={['Supplier','Risk','Severity','Impact','Mitigation','Owner','Due Date']} />
-              <tbody>
-                {riskDetail.map((r, i) => (
-                  <Tr key={i}>
-                    <Td><Button variant="inline" size="md" onClick={() => openSupplierByName(r.supplier)}>{r.supplier}</Button></Td>
-                    <Td className="max-w-xs text-ink">{r.risk}</Td>
-                    <Td><StatusBadge status={r.severity === 'Critical' ? 'Critical' : 'High Risk'} small /></Td>
-                    <Td>{r.impact}</Td>
-                    <Td className="max-w-xs">{r.mitigation}</Td>
-                    <Td>{r.owner}</Td>
-                    <Td className="whitespace-nowrap">{r.due}</Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          </TableContainer>
-        </Card>
-
-        {/* Suppliers with a risk */}
         <Card className="overflow-hidden">
           <div className="border-b border-line-subtle p-4">
-            <Toolbar
-              title="Suppliers with risk"
-              description={`${listed.length} of ${atRisk.length} suppliers`}
-              actions={<ExportButton filename="slm-suppliers-with-risk" columns={['Supplier ID', 'Supplier', 'Category', 'Risk level', 'Risk score', 'Owner', 'Last assessed']} rows={listed.map(supplier => [supplier.id, supplier.name, supplier.category, supplier.risk, scoreOf(supplier), supplier.owner, supplier.lastUpdated ?? supplier.lastReview])} />}
-            >
-              <SearchInput placeholder="Search supplier, category or owner" value={search} onChange={event => setSearch(event.target.value)} />
-              <Select aria-label="Risk level" value={level} onChange={event => setLevel(event.target.value)}><option value="">All risk levels</option>{riskLevels.map(item => <option key={item}>{item}</option>)}</Select>
+            <Toolbar title="Suppliers with risk" description="Includes suppliers above Low Risk or with unresolved SLM signals. Missing data is not counted as a confirmed risk." actions={<>
+              <ExportButton filename="slm-supplier-risk-by-category" columns={columns} rows={exportRows} />
+              <Button variant="ghost" disabled={!search && !category && !level && !dimension} onClick={() => { setSearch(''); setCategory(''); setLevel(''); setDimension(''); }}>Reset all filters</Button>
+            </>}>
+              <SearchInput placeholder="Search supplier, product or owner" value={search} onChange={event => setSearch(event.target.value)} />
+              <Select key="level" aria-label="Risk level" value={level} onChange={event => setLevel(event.target.value)}><option value="">All risk levels</option>{riskLevels.map(item => <option key={item.level}>{item.level}</option>)}</Select>
+              <Select key="dimension" aria-label="Risk dimension" value={dimension} onChange={event => setDimension(event.target.value)}><option value="">All risk dimensions</option>{riskDimensions.map(item => <option key={item}>{item}</option>)}</Select>
             </Toolbar>
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line-subtle pt-3">
+              <label htmlFor="risk-product-category" className="text-caption font-medium text-ink-soft">{t('Product category')}</label>
+              <Select id="risk-product-category" className="w-full sm:w-64" value={category} onChange={event => setCategory(event.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</Select>
+            </div>
           </div>
           <TableContainer>
-            <Table minWidth={860}>
-              <HeadRow columns={['Supplier', 'Category', 'Risk level', 'Risk score', 'Owner', 'Last assessed', '']} />
+            <Table minWidth={1280}>
+              <HeadRow columns={columns} trailing={<Th align="right">Actions</Th>} />
               <tbody>
-                {listed.map(supplier => (
-                  <Tr key={supplier.id}>
-                    <Td><div className="font-medium text-ink">{supplier.name}</div><div className="font-mono text-caption text-ink-muted">{supplier.id}</div></Td>
-                    <Td className="text-ink-muted">{supplier.category}</Td>
-                    <Td><Badge small tone={levelTone(supplier.risk)}>{supplier.risk}</Badge></Td>
-                    <Td><span className={cx('text-sm font-semibold tabular-nums', scoreOf(supplier) >= 68 ? 'text-danger-700' : 'text-warning-700')}>{scoreOf(supplier)}</span></Td>
-                    <Td>{supplier.owner}</Td>
-                    <Td className="whitespace-nowrap text-ink-muted">{supplier.lastUpdated ?? supplier.lastReview}</Td>
-                    <Td><Button size="xs" variant="link" onClick={() => openSupplier(supplier, 'Risk')}>Open risk profile</Button></Td>
+                {listed.map(row => (
+                  <Tr key={row.supplier.id}>
+                    <Td><div className="font-medium text-ink">{row.supplier.name}</div><div className="font-mono text-caption text-ink-muted">{row.supplier.id}</div></Td>
+                    <Td><div>{t(row.supplier.category)}</div><div className="max-w-48 text-caption text-ink-muted">{row.supplier.productTypes?.join(', ') || t('No data')}</div></Td>
+                    <Td><StatusBadge status={row.supplier.risk} small /></Td>
+                    <Td>{row.qualification ? <StatusBadge status={row.qualification} small /> : t('No data')}</Td>
+                    <Td>{signalCount(row.documentIssues?.length)}</Td>
+                    <Td>{signalCount(row.findings.length)}</Td>
+                    <Td>{signalCount(row.openCars.length)}</Td>
+                    <Td>{signalCount(row.hasResidual ? row.residuals.length : undefined)}</Td>
+                    <Td>{row.supplier.owner}</Td>
+                    <Td className="text-right"><Button variant="secondary" size="xs" onClick={() => setSelectedId(row.supplier.id)}>View overview</Button></Td>
                   </Tr>
                 ))}
               </tbody>
             </Table>
           </TableContainer>
-          {listed.length === 0 && <EmptyState title="No suppliers match these filters" />}
+          {listed.length === 0 && <EmptyState title="No suppliers with risk in this scope" />}
         </Card>
+        <p className="text-caption text-ink-muted">{t('Internal SLM demo records only. Counts show follow-up signals, not recalculated risk levels. Unavailable data is shown as No data; Audit and CAR/CAP actions remain in SQM.')}</p>
       </PageContent>
+
+      {selected && <Modal title="Supplier risk overview" eyebrow={selected.supplier.id} onClose={() => setSelectedId(undefined)}>
+        <div className="space-y-4">
+          <div className="space-y-4 rounded-control border border-line bg-canvas p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="mb-1 text-micro font-medium uppercase tracking-wide text-ink-muted">{t('Internal SLM records')}</p>
+                <h3 className="break-words text-lg font-semibold text-ink">{selected.supplier.name}</h3>
+              </div>
+              <StatusBadge status={selected.supplier.risk} small />
+            </div>
+            <div className="border-t border-line-subtle pt-3">
+              <DetailGrid columns={3} items={[
+                { label: 'Product category', value: t(selected.supplier.category) },
+                { label: 'Products', value: selected.supplier.productTypes?.join(', ') || t('No data') },
+                { label: 'Owner', value: selected.supplier.owner },
+              ]} />
+            </div>
+          </div>
+          <p className="text-caption leading-relaxed text-ink-muted">{t('Source evidence is shown below. Signals do not change the supplier master risk level.')}</p>
+
+          <section aria-label={t('Qualification')} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className="text-body font-semibold text-ink">{t('Qualification')}</h3>
+              {selected.qualification ? <StatusBadge status={selected.qualification} small /> : <span className="text-caption text-ink-muted">{t('No data')}</span>}
+            </div>
+            <Button size="xs" onClick={() => openSupplier(selected.supplier, 'Qualification')}>View qualification</Button>
+          </section>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <section aria-label={t('Documents')} className="min-w-0 overflow-hidden rounded-control border border-line">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle bg-canvas px-3 py-2.5">
+                <div className="flex items-center gap-2"><h3 className="text-body font-semibold text-ink">{t('Documents')}</h3>{signalCount(selected.documentIssues?.length)}</div>
+                <Button size="xs" onClick={() => openSupplier(selected.supplier, 'Documents')}>View documents</Button>
+              </div>
+              {selected.documentIssues === undefined ? <p className="p-3 text-caption text-ink-muted">{t('No data')}</p> : selected.documentIssues.length
+                ? <ul className="divide-y divide-line-subtle px-3">{selected.documentIssues.map(item => (
+                  <li key={`${item.type}-${item.name}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-caption">
+                    <span className="min-w-0 flex-1 break-words text-ink">{item.name}</span>
+                    <StatusBadge status={item.status} small />
+                  </li>
+                ))}</ul>
+                : <p className="p-3 text-caption text-ink-muted">{t('No open risk signals')}</p>}
+            </section>
+
+            <section aria-label={t('Audit & Assessment')} className="min-w-0 overflow-hidden rounded-control border border-line">
+              <div className="flex items-center gap-2 border-b border-line-subtle bg-canvas px-3 py-3">
+                <h3 className="text-body font-semibold text-ink">{t('Audit & Assessment')}</h3>{signalCount(selected.findings.length)}
+              </div>
+              {selected.findings.length ? <ul className="divide-y divide-line-subtle px-3">{selected.findings.map(({ audit, finding }) => (
+                <li key={`${audit.id}-${finding.id}`} className="space-y-2 py-3">
+                  <p className="break-words text-caption font-medium leading-relaxed text-ink">{finding.title}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-micro text-ink-muted">{t(audit.type)}</span>
+                    <Button size="xs" onClick={() => openAudit({ kind: 'audit', auditId: audit.id, findingId: finding.id })}>{audit.id} · {finding.id}</Button>
+                  </div>
+                </li>
+              ))}</ul> : <p className="p-3 text-caption text-ink-muted">{t('No open risk signals')}</p>}
+            </section>
+
+            <section aria-label="CAR / CAP" className="min-w-0 overflow-hidden rounded-control border border-line">
+              <div className="flex items-center gap-2 border-b border-line-subtle bg-canvas px-3 py-3">
+                <h3 className="text-body font-semibold text-ink">CAR / CAP</h3>{signalCount(selected.openCars.length)}
+              </div>
+              {selected.openCars.length ? <ul className="divide-y divide-line-subtle px-3">{selected.openCars.map(car => (
+                <li key={car.id} className="space-y-2 py-3">
+                  <p className="break-words text-caption leading-relaxed text-ink">{car.issue}</p>
+                  <div className="flex justify-end"><Button size="xs" onClick={() => openCar({ carId: car.id })}>{car.id}</Button></div>
+                </li>
+              ))}</ul> : <p className="p-3 text-caption text-ink-muted">{t('No open risk signals')}</p>}
+            </section>
+
+            <section aria-label={t('Residual Risk')} className="min-w-0 overflow-hidden rounded-control border border-line">
+              <div className="flex items-center gap-2 border-b border-line-subtle bg-canvas px-3 py-3">
+                <h3 className="text-body font-semibold text-ink">{t('Residual Risk')}</h3>{signalCount(selected.hasResidual ? selected.residuals.length : undefined)}
+              </div>
+              {selected.residuals.length ? <ul className="divide-y divide-line-subtle px-3">{selected.residuals.map(result => (
+                <li key={`${result.caseId}-${result.dimension}`} className="space-y-2 py-3">
+                  <p className="text-caption font-medium text-ink">{t(result.dimension)}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">{result.residual
+                      ? <><span className="text-lg font-semibold tabular-nums text-ink">{result.residual.score}</span><StatusBadge status={result.residual.level} small /></>
+                      : <span className="text-caption text-ink-muted">{t('No data')}</span>}</div>
+                    <Button size="xs" onClick={() => openAudit({ kind: 'risk', supplierId: selected.supplier.id, caseId: result.caseId, dimension: result.dimension })}>{result.caseId}</Button>
+                  </div>
+                </li>
+              ))}</ul> : <p className="p-3 text-caption leading-relaxed text-ink-muted">{t('No elevated residual result received')}</p>}
+            </section>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-line-subtle pt-4">
+            <Button variant="ghost" onClick={() => setSelectedId(undefined)}>Close</Button>
+            <Button variant="primary" onClick={() => openSupplier(selected.supplier, 'Overview')}>Open Supplier Profile</Button>
+          </div>
+        </div>
+      </Modal>}
     </Page>
   );
 }

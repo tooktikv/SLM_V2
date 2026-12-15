@@ -3,7 +3,7 @@ import { listChanges } from '../../config';
 import { demoActors } from '../../qsl/actors';
 import { listApprovalLog, listAuditLog, listProcessSettingsHistory } from '../../qsl/services/qslRegister';
 import { useQslQuery } from '../../qsl/useQsl';
-import { Badge, Card, CardHeader, EmptyState, HeadRow, SearchInput, SegmentedControl, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
+import { Badge, Card, CardHeader, EmptyState, HeadRow, SearchInput, Tabs, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
 import { useConfigRevision } from './shared';
 import { formatDate } from '../qualification/shared';
 
@@ -37,11 +37,11 @@ export default function AuditLogs() {
 
   return (
     <div className="space-y-4">
-      <Toolbar>
-        <SegmentedControl<View> label="Audit log view" value={view} onChange={setView} items={[
+      <Tabs<View> label="Audit log view" value={view} onChange={setView} items={[
           { value: 'activity', label: 'User activity' }, { value: 'changes', label: 'Data changes' }, { value: 'approvals', label: 'Approvals' },
           { value: 'configuration', label: 'Configuration' }, { value: 'access', label: 'Data access' },
         ]} />
+      <Toolbar>
         <SearchInput placeholder="Search log" value={search} onChange={event => setSearch(event.target.value)} aria-label="Search audit log" />
       </Toolbar>
       <Card className="overflow-hidden">

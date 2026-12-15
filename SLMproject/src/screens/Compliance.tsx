@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import Header from '../components/Header';
 import ComplianceTracker from '../components/ComplianceTracker';
-import { ArrowRightIcon } from '../components/icons';
 import StatusBadge from '../components/StatusBadge';
 import ExportButton from '../components/ExportButton';
 import { complianceCompanies as companies, daysLabel, needsAttention, type ComplianceCompany } from '../data/compliance';
@@ -39,7 +38,7 @@ export default function Compliance() {
 
   const openSupplierProfile = (id: string) => {
     const supplier = suppliers.find(item => item.id === id);
-    if (supplier) openSupplier(supplier, 'Compliance');
+    if (supplier) openSupplier(supplier, 'Documents');
   };
 
   if (selected) {
@@ -53,7 +52,7 @@ export default function Compliance() {
     ];
     return (
       <Page>
-        <Header breadcrumb={['Monitor', 'Compliance & Monitoring', selected.id]} title={selected.name} action={{ label: 'Open Supplier Profile', onClick: () => openSupplierProfile(selected.id) }} />
+        <Header breadcrumb={['Monitor', 'Documents', selected.id]} title={selected.name} action={{ label: 'Open Supplier Profile', onClick: () => openSupplierProfile(selected.id) }} />
         <PageContent>
           <BackLink onClick={() => setSelected(null)}>Back to companies</BackLink>
 
@@ -81,10 +80,10 @@ export default function Compliance() {
 
   return (
     <Page>
-      <Header breadcrumb={['Monitor', 'Compliance & Monitoring']} title="Compliance & Monitoring" />
+      <Header breadcrumb={['Monitor', 'Documents']} title="Documents" />
       <PageContent>
         <Tabs<Tab> label="Compliance sections" value={tab} onChange={setTab} items={[{ value: 'overview', label: 'Compliance overview' }, { value: 'renewal', label: 'Document renewal' }]} />
-        {tab === 'renewal' && <DocumentRenewal initialSearch={companies.find(company => company.id === focusSupplierId)?.name} />}
+        {tab === 'renewal' && <DocumentRenewal initialSearch={focusSupplierId} />}
         {tab === 'overview' && (<>
         <KpiGrid cols={5}>
           {overviewCards.map(card => <KpiCard key={card.label} label={card.label} value={card.value} note={card.note} tone={card.tone} />)}
@@ -126,7 +125,7 @@ export default function Compliance() {
                       <Td><div className="text-body text-ink-soft">{dated[0]?.name || '—'}</div><div className={cx('mt-0.5 text-caption', dated[0] && (dated[0].daysLeft || 0) <= 30 ? 'text-danger-700' : 'text-ink-muted')}>{dated[0] ? daysLabel(dated[0].daysLeft) : 'No dated item'}</div></Td>
                       <Td>{company.owner}</Td>
                       <Td className="whitespace-nowrap text-ink-muted">{company.lastSync}</Td>
-                      <Td><Button variant="link" className="whitespace-nowrap" onClick={() => setSelected(company)}>View tasks <ArrowRightIcon className="h-3.5 w-3.5" /></Button></Td>
+                      <Td><Button variant="link" className="whitespace-nowrap" onClick={() => setSelected(company)}>View</Button></Td>
                     </Tr>
                   );
                 })}

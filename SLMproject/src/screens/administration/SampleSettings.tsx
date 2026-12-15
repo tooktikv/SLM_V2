@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getConfig, newId, updateConfig } from '../../config';
 import type { SampleCriterion, SampleRequestType, SampleRequirement, SampleResultOption, SampleSettings as SampleConfig } from '../../config';
-import { Checkbox, Input, SegmentedControl, Select } from '../../components/ui';
+import { Checkbox, Input, Tabs, Select } from '../../components/ui';
 import { DraftTable, NoticeBox, useAction, useConfigRevision } from './shared';
 
 type View = 'types' | 'requirements' | 'criteria' | 'results';
@@ -20,7 +20,7 @@ export default function SampleSettings() {
 
   return (
     <div className="space-y-4">
-      <SegmentedControl<View> label="Sample settings" value={view} onChange={next => { setView(next); clear(); }} items={[{ value: 'types', label: 'Request types' }, { value: 'requirements', label: 'Requirements' }, { value: 'criteria', label: 'Evaluation criteria' }, { value: 'results', label: 'Result options' }]} />
+      <Tabs<View> label="Sample settings" value={view} onChange={next => { setView(next); clear(); }} items={[{ value: 'types', label: 'Request types' }, { value: 'requirements', label: 'Requirements' }, { value: 'criteria', label: 'Evaluation criteria' }, { value: 'results', label: 'Result options' }]} />
       <NoticeBox notice={notice} />
       {view === 'types' && (
         <DraftTable<SampleRequestType> title="Sample request types" rows={types} setRows={setTypes} minWidth={720}

@@ -2,17 +2,16 @@ import { useState } from 'react';
 import Header from '../components/Header';
 import SampleRequests, { sampleStatusTone } from '../components/SampleRequests';
 import ExportButton from '../components/ExportButton';
-import { ArrowRightIcon } from '../components/icons';
 import StatusBadge from '../components/StatusBadge';
 import CompanyInformation from '../components/CompanyInformation';
-import { NewTaskModal } from '../components/NewTaskModal';
 import { suppliers } from '../data/suppliers';
 import { onboardingCompanies as companies, stepNames, statusHistory, type DocumentStatus, type OnboardingCompany } from '../data/onboarding';
 import { isSampleOpen, sampleRequests, type SampleRequest } from '../data/samples';
 import { useNavigation } from '../NavigationContext';
-import { demoActors } from '../qsl/actors';
 import SampleTracking from './onboarding/SampleTracking';
-import { Avatar, BackLink, Badge, Button, Callout, Card, CardBody, CardHeader, CellStack, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, Page, PageContent, ProgressBar, SearchInput, Select, Stepper, Table, TableContainer, Td, Toolbar, Tr, cx, toneFill, type Tone } from '../components/ui';
+import { Avatar, BackLink, Badge, Button, Card, CardBody, CardHeader, CellStack, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, Page, PageContent, ProgressBar, SearchInput, Select, Stepper, Table, TableContainer, Tabs, Td, Toolbar, Tr, cx, toneFill, type Tone } from '../components/ui';
+
+type DetailTab = 'documents' | 'samples' | 'company';
 
 
 function sampleOverview(samples: SampleRequest[]): { label: string; tone: Tone; detail: string } {
@@ -35,28 +34,16 @@ function SyncIndicator({ status }: { status: OnboardingCompany['syncStatus'] }) 
 }
 
 export default function Onboarding() {
-  const { section, role, navigate } = useNavigation();
-  const actor = demoActors[role];
-  const [taskFor, setTaskFor] = useState<{ supplierId?: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [selected, setSelected] = useState<OnboardingCompany | null>(null);
-  const [search, setSearch] = useState('');
+  const { section, navigate, focusSupplierId } = useNavigation();
+  const [selected, setSelected] = useState<OnboardingCompany | null>(() => companies.find(company => company.id === focusSupplierId) ?? null);
+  const [tab, setTab] = useState<DetailTab>('documents');
+  const [search, setSearch] = useState(focusSupplierId ?? '');
   const [stepFilter, setStepFilter] = useState('All stages');
 
   const filtered = companies.filter(company =>
     (company.name.toLowerCase().includes(search.toLowerCase()) || company.id.toLowerCase().includes(search.toLowerCase())) &&
     (stepFilter === 'All stages' || company.step === stepFilter)
   );
-
-  const taskModal = taskFor && (
-    <NewTaskModal
-      actor={{ name: actor.name, role: actor.role }}
-      supplierId={taskFor.supplierId}
-      onClose={() => setTaskFor(null)}
-      onCreated={id => { setTaskFor(null); setNotice(`Task ${id} created and sent to the supplier`); }}
-    />
-  );
-  const noticeBar = notice && <Callout tone="success" title={notice} actions={<Button onClick={() => navigate('tasks')}>Open Supplier Tasks</Button>} />;
 
   if (selected) {
     const requiredDocuments = selected.documents.filter(document => document.required);
@@ -78,8 +65,6 @@ export default function Onboarding() {
         <Header breadcrumb={['Supplier lifecycle', 'Supplier Onboarding', selected.id]} title={selected.name} />
         <PageContent>
           <BackLink onClick={() => setSelected(null)}>Back to onboarding companies</BackLink>
-          {noticeBar}
-
           <Card padded>
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -93,7 +78,7 @@ export default function Onboarding() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-4">
-                <Button variant="primary" onClick={() => setTaskFor({ supplierId: selected.id })}>Assign task to supplier</Button>
+                <Button onClick={() => navigate('tasks', undefined, selected.id)}>Open in My Tasks</Button>
                 <div className="sm:text-right">
                   <div className="flex items-center gap-1.5 sm:justify-end">
                     <SyncIndicator status={selected.syncStatus} />
@@ -113,25 +98,19 @@ export default function Onboarding() {
             />
           </Card>
 
-          <Card>
-            <CardHeader title="Onboarding status history" />
-            <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {(statusHistory[selected.id] || []).map((event, index) => (
-                <div key={`${event.date}-${index}`} className="border-l-2 border-brand-200 pl-3">
-                  <div className="text-caption text-ink-muted">{event.date} · {event.source}</div>
-                  <div className="mt-1 text-body font-medium text-ink">{event.status}</div>
-                </div>
-              ))}
-              {!statusHistory[selected.id]?.length && <div className="text-caption text-ink-muted">No status history received from source.</div>}
-            </CardBody>
-          </Card>
-
           <KpiGrid cols={5}>
             {summary.map(card => <KpiCard key={card.label} label={card.label} value={card.value} note={card.note} tone={card.tone} />)}
           </KpiGrid>
 
-          <Grid cols="split3">
-            <Card className="overflow-hidden xl:col-span-2">
+          <Tabs<DetailTab>
+            label="Supplier onboarding sections"
+            value={tab}
+            onChange={setTab}
+            items={[{ value: 'documents', label: 'Documents' }, { value: 'samples', label: `Samples (${samples.length})` }, { value: 'company', label: 'Company and history' }]}
+          />
+
+          {tab === 'documents' && (
+            <Card className="overflow-hidden">
               <CardHeader
                 title="Document verification status"
                 description={`Verification results are provided by ${selected.source}. SLM displays the latest API data.`}
@@ -154,49 +133,37 @@ export default function Onboarding() {
                 </Table>
               </TableContainer>
             </Card>
+          )}
 
-            <div className="space-y-4">
-              <Card>
-                <CardHeader title="What's still needed" description="Items blocking the next onboarding stage" />
-                <CardBody>
-                  {missing.length === 0 && attention.length === 0 ? (
-                    <Callout tone="success">All required documents have been received and verified.</Callout>
-                  ) : (
-                    <div className="space-y-2">
-                      {[...missing, ...attention].map(document => (
-                        <div key={document.name} className={cx('rounded-control border p-3', document.status === 'Rejected' ? 'border-danger-200 bg-danger-50' : 'border-warning-200 bg-warning-50')}>
-                          <div className="text-body font-medium text-ink">{document.name}</div>
-                          <div className={cx('mt-1 text-caption', document.status === 'Rejected' ? 'text-danger-700' : 'text-warning-700')}>{document.status === 'Rejected' ? document.note : 'Supplier has not submitted this document'}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardBody>
+          {tab === 'samples' && (
+            <Card className="overflow-hidden">
+              <CardHeader title="Sample requests" description="Request samples from this supplier and track delivery and evaluation. The requests of all suppliers are listed in Sample Request Tracking." />
+              <SampleRequests key={selected.id} samples={samples} supplierId={selected.id} />
+            </Card>
+          )}
+
+          {tab === 'company' && (
+            <Grid cols="split3">
+              <Card className="xl:col-span-2">
+                <CardHeader title="Company information" description="Registration details of the supplier, shown from the company registry where one is available" />
+                <CardBody><CompanyInformation supplier={{ id: selected.id, name: selected.name, country: selected.country, taxId: suppliers.find(item => item.id === selected.id)?.taxId }} /></CardBody>
               </Card>
 
-              <Callout tone="info" title="System responsibility">
-                Document verification is completed in <span className="font-semibold">{selected.source}</span>. SLM receives statuses through API and highlights missing or rejected requirements for onboarding follow-up.
-                <div className="mt-3 border-t border-info-200 pt-3">
-                  <span className="text-caption text-ink-muted">Last sync: {selected.lastSync}</span>
-                </div>
-              </Callout>
-            </div>
-          </Grid>
-
-          <Card>
-            <CardHeader title="Company information" description="Registration details of the supplier, shown from the company registry where one is available" />
-            <CardBody><CompanyInformation supplier={{ id: selected.id, name: selected.name, country: selected.country, taxId: suppliers.find(item => item.id === selected.id)?.taxId }} /></CardBody>
-          </Card>
-
-          <Card className="overflow-hidden">
-            <CardHeader
-              title="Sample requests"
-              description="Tracking overview of the samples requested for this supplier. Requests are created in Sample Request Tracking."
-            />
-            <SampleRequests key={selected.id} samples={samples} supplierId={selected.id} readOnly />
-          </Card>
+              <Card>
+                <CardHeader title="Onboarding status history" />
+                <CardBody className="space-y-4">
+                  {(statusHistory[selected.id] || []).map((event, index) => (
+                    <div key={`${event.date}-${index}`} className="border-l-2 border-brand-200 pl-3">
+                      <div className="text-caption text-ink-muted">{event.date} · {event.source}</div>
+                      <div className="mt-1 text-body font-medium text-ink">{event.status}</div>
+                    </div>
+                  ))}
+                  {!statusHistory[selected.id]?.length && <div className="text-caption text-ink-muted">No status history received from source.</div>}
+                </CardBody>
+              </Card>
+            </Grid>
+          )}
         </PageContent>
-        {taskModal}
       </Page>
     );
   }
@@ -205,7 +172,6 @@ export default function Onboarding() {
     <Page>
       <Header breadcrumb={['Supplier lifecycle', 'Supplier Onboarding']} title={section === 'samples' ? 'Sample Request Tracking' : 'Onboarding Register'} />
       <PageContent>
-        {noticeBar}
         {section === 'samples' ? <SampleTracking /> : (<>
         <KpiGrid cols={4}>
           <KpiCard label="In onboarding" value={companies.length} note={`${companies.filter(company => company.syncStatus === 'Synced').length} synced today`} tone="brand" />
@@ -219,7 +185,7 @@ export default function Onboarding() {
             title="Companies in onboarding"
             description="Third-party verification data and outstanding onboarding requirements"
             actions={
-              <Toolbar actions={<><ExportButton filename="slm-onboarding-register" columns={['Supplier ID', 'Company', 'Request type', 'Current stage', 'Progress %', 'Required documents verified', 'Data source', 'Owner', 'Days in onboarding']} rows={filtered.map(company => { const required = company.documents.filter(document => document.required); return [company.id, company.name, company.requestType, company.step, company.progress, `${required.filter(document => document.status === 'Verified').length}/${required.length}`, company.source, company.owner, company.days]; })} /><Button variant="primary" size="md" onClick={() => setTaskFor({})}>Assign task to supplier</Button></>}>
+              <Toolbar actions={<><ExportButton filename="slm-onboarding-register" columns={['Supplier ID', 'Company', 'Request type', 'Current stage', 'Progress %', 'Required documents verified', 'Data source', 'Owner', 'Days in onboarding']} rows={filtered.map(company => { const required = company.documents.filter(document => document.required); return [company.id, company.name, company.requestType, company.step, company.progress, `${required.filter(document => document.status === 'Verified').length}/${required.length}`, company.source, company.owner, company.days]; })} /></>}>
                 <SearchInput value={search} onChange={event => setSearch(event.target.value)} className="w-full sm:w-64" placeholder="Search company or supplier ID..." />
                 <Select aria-label="Filter by stage" value={stepFilter} onChange={event => setStepFilter(event.target.value)}>
                   <option>All stages</option>
@@ -239,7 +205,7 @@ export default function Onboarding() {
                   const missing = required.filter(document => document.status === 'Missing' || document.status === 'Rejected').length;
                   const sample = sampleOverview(sampleRequests[company.id] ?? []);
                   return (
-                    <Tr key={company.id} onClick={() => setSelected(company)}>
+                    <Tr key={company.id} onClick={() => { setSelected(company); setTab('documents'); }}>
                       <Td>
                         <div className="flex items-center gap-3">
                           <Avatar initials={company.name[0]} shape="square" />
@@ -267,8 +233,7 @@ export default function Onboarding() {
                       <Td className="text-ink-muted">{company.days}d</Td>
                       <Td>
                         <div className="flex items-center gap-3 whitespace-nowrap">
-                          <Button variant="link" onClick={event => { event.stopPropagation(); setSelected(company); }}>View details <ArrowRightIcon className="h-3.5 w-3.5" /></Button>
-                          <Button variant="link-muted" onClick={event => { event.stopPropagation(); setTaskFor({ supplierId: company.id }); }}>Assign task</Button>
+                          <Button variant="link" onClick={event => { event.stopPropagation(); setSelected(company); }}>View</Button>
                         </div>
                       </Td>
                     </Tr>
@@ -281,7 +246,6 @@ export default function Onboarding() {
         </Card>
         </>)}
       </PageContent>
-      {taskModal}
     </Page>
   );
 }

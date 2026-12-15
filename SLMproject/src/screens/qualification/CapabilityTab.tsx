@@ -3,6 +3,7 @@ import type { Actor } from '../../qsl/types';
 import { getCapabilityHistory, listCapabilities, type CapabilityRow } from '../../qsl/services/qslRegister';
 import { categoriesFor } from '../../qsl/services/queries';
 import { useQslQuery } from '../../qsl/useQsl';
+import { useNavigation } from '../../NavigationContext';
 import ExportButton from '../../components/ExportButton';
 import { capabilityProfiles } from '../../data/capability';
 import { BackLink, Badge, Button, Card, CardBody, CardHeader, DetailGrid, EmptyState, Grid, HeadRow, SearchInput, Select, Table, TableContainer, Td, Toolbar, Tr } from '../../components/ui';
@@ -106,7 +107,8 @@ function CapabilityDetail({ actor, row, onBack, onOpen, onProfile }: { actor: Ac
 
 // Qualified list: approved qualification and capability of each supplier by category and scope, in one place.
 export function CapabilityTab({ actor, onOpen, onProfile, actions }: { actor: Actor; onOpen: (id: string) => void; onProfile: (supplierId: string, tab?: string) => void; actions?: ReactNode }) {
-  const [search, setSearch] = useState('');
+  const { focusSupplierId } = useNavigation();
+  const [search, setSearch] = useState(focusSupplierId ?? '');
   const [category, setCategory] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
   const query = useQslQuery(() => listCapabilities(actor, { search, category: category || undefined, status: 'Approved' }), [actor.id, search, category]);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getConfig, newId, updateConfig } from '../../config';
 import type { NotificationChannel, NotificationTemplate, NotificationTrigger } from '../../config';
-import { Callout, Checkbox, Input, SegmentedControl, Select, Textarea } from '../../components/ui';
+import { Callout, Checkbox, Input, Tabs, Select, Textarea } from '../../components/ui';
 import { DraftTable, NoticeBox, useAction, useConfigRevision } from './shared';
 
 type View = 'triggers' | 'templates';
@@ -25,7 +25,7 @@ export default function NotificationSettings() {
 
   return (
     <div className="space-y-4">
-      <SegmentedControl<View> label="Notification settings" value={view} onChange={next => { setView(next); clear(); }} items={[{ value: 'triggers', label: 'Triggers, recipients & reminders' }, { value: 'templates', label: 'Message templates' }]} />
+      <Tabs<View> label="Notification settings" value={view} onChange={next => { setView(next); clear(); }} items={[{ value: 'triggers', label: 'Triggers, recipients & reminders' }, { value: 'templates', label: 'Message templates' }]} />
       <NoticeBox notice={notice} />
       {view === 'triggers' && (
         <DraftTable<NotificationTrigger> title="Trigger events" description="Reminders are days before the due or expiry date, from the earliest to the latest" rows={triggers} setRows={setTriggers} minWidth={1000}

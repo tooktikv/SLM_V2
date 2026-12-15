@@ -66,7 +66,7 @@ function localizeText(node: Text): void {
   if (shownText.get(node) === value) return;
   const trimmed = value.trim();
   const parent = node.parentElement;
-  if (!trimmed || THAI.test(trimmed) || !parent || SKIP_TAGS.has(parent.tagName) || (parent.tagName === 'OPTION' && !parent.hasAttribute('value'))) return;
+  if (!trimmed || THAI.test(trimmed) || !parent || parent.closest('[translate="no"]') || SKIP_TAGS.has(parent.tagName) || (parent.tagName === 'OPTION' && !parent.hasAttribute('value'))) return;
   const translated = translate(trimmed);
   if (translated === trimmed) return;
   const next = value.replace(trimmed, translated);

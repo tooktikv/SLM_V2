@@ -14,6 +14,11 @@ type TaskWorkflow = { type: ReviewWorkflow; reviewerRole: string; secondReviewer
 
 export type Task = {
   id: string;
+  sampleRequestId?: string;
+  favorites?: Record<string, number>;
+  urgent?: boolean;
+  urgentAt?: string;
+  followUps?: { id: string; text: string; by: string; at: string; resolvedAt?: string }[];
   supplierId: string;
   taskTypeId: string;
   taskTypeName: string;

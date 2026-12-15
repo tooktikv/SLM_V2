@@ -18,7 +18,7 @@ function Snapshot({ supplier }: { supplier: Supplier }) {
   );
 }
 
-// Add a supplier to the sourcing list, or change its status and owner. Day-to-day work happens in the Sourcing suppliers tab.
+// Add a supplier to the sourcing list, or change its status and owner. Day-to-day work happens in My supplier.
 export default function SourcingModal({ supplier, onClose }: { supplier: Supplier; onClose: () => void }) {
   useSourcingRevision();
   const { openSupplier } = useNavigation();
@@ -47,7 +47,7 @@ export default function SourcingModal({ supplier, onClose }: { supplier: Supplie
   if (!record) {
     return (
       <Modal title={supplier.name} eyebrow={`${supplier.id} \u00b7 Add to sourcing`} onClose={onClose} onFillSample={fillSample}>
-        <p className="text-body text-ink-soft">Check the supplier details, then add it to sourcing. It will move to the Sourcing suppliers tab, where the sourcing team continues the work.</p>
+        <p className="text-body text-ink-soft">Check the supplier details, then add it to sourcing. It will appear in the My supplier tab, where the sourcing team continues the work.</p>
         <Snapshot supplier={supplier} />
         {error && <Callout tone="danger" compact>{error}</Callout>}
         <div className="grid grid-cols-1 gap-4">

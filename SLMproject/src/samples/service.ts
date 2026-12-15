@@ -3,6 +3,7 @@ import { sampleRequests } from '../data/samples.ts';
 import type { SampleRequest, SamplePurpose } from '../data/samples.ts';
 import { getConfig } from '../config/store.ts';
 import { dispatch, getExternalSupplierId, receive, registerInboundHandler, retryTransaction } from '../integration/index.ts';
+import { syncSampleTask } from '../tasks/service.ts';
 
 export type SampleErrorCode = 'VALIDATION' | 'FORBIDDEN' | 'INVALID_TRANSITION' | 'NOT_FOUND';
 
@@ -45,7 +46,11 @@ export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
-const notify = () => { revision += 1; listeners.forEach(listener => listener()); };
+const notify = () => {
+  Object.entries(sampleRequests).forEach(([supplierId, samples]) => samples.forEach(sample => syncSampleTask(supplierId, sample)));
+  revision += 1;
+  listeners.forEach(listener => listener());
+};
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const todayIso = () => new Date().toISOString().slice(0, 10);

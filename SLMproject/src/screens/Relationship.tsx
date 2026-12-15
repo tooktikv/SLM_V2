@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Header from '../components/Header';
 import OrgChart from '../components/OrgChart';
 import ExportButton from '../components/ExportButton';
-import { ArrowRightIcon } from '../components/icons';
 import { contactTone, coverageGaps, supplierProfiles } from '../data/contacts';
 import { flattenOrg, orgStructures } from '../data/organization';
 import { suppliers } from '../data/suppliers';
@@ -52,7 +51,7 @@ export default function Relationship() {
   });
   const openSupplierProfile = (id: string) => {
     const supplier = suppliers.find(item => item.id === id);
-    if (supplier) openSupplier(supplier, 'Profile');
+    if (supplier) openSupplier(supplier, 'Overview');
   };
 
   if (selected) {
@@ -182,7 +181,7 @@ export default function Relationship() {
                     <Td><span className={cx('font-semibold', company.overdue ? 'text-danger-700' : 'text-ink-soft')}>{company.openActions}{company.overdue ? ` · ${company.overdue} overdue` : ''}</span></Td>
                     <Td className={cx('whitespace-nowrap', company.nextReview === 'Overdue' ? 'font-semibold text-danger-700' : '')}>{company.nextReview}</Td>
                     <Td className="whitespace-nowrap text-ink-muted">{company.renewal}</Td>
-                    <Td><Button variant="link" className="whitespace-nowrap" onClick={() => setSelected(company)}>Open workspace <ArrowRightIcon className="h-3.5 w-3.5" /></Button></Td>
+                    <Td><Button variant="link" className="whitespace-nowrap" onClick={() => setSelected(company)}>View</Button></Td>
                   </Tr>
                   );
                 })}

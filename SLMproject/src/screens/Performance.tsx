@@ -4,7 +4,7 @@ import { ChevronDownIcon, ChevronRightIcon } from '../components/icons';
 import { ALL_CATEGORIES, performanceSuppliers, productCategories, scopeView, type PerfScores } from '../data/performance';
 import { suppliers as supplierDirectory } from '../data/suppliers';
 import { useNavigation } from '../NavigationContext';
-import { Button, Card, CardBody, CardHeader, ColumnChart, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, Page, PageContent, ProgressBar, SegmentedControl, Select, Table, TableContainer, Td, Toolbar, Tr, cx, toneText, type Tone } from '../components/ui';
+import { Button, Card, CardBody, CardHeader, ColumnChart, EmptyState, Grid, HeadRow, KpiCard, KpiGrid, Page, PageContent, ProgressBar, Tabs, Select, Table, TableContainer, Td, Toolbar, Tr, cx, toneText, type Tone } from '../components/ui';
 
 const months = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'];
 
@@ -138,18 +138,11 @@ export default function Performance() {
         </Grid>
 
         {/* Benchmarking table */}
+        <Tabs<BenchmarkView> label="Benchmark view" value={view} onChange={setView} items={[{ value: 'supplier', label: 'By supplier' }, { value: 'product', label: 'By product' }]} />
         <Card className="overflow-hidden">
           <CardHeader
             title={view === 'supplier' ? 'Supplier Benchmarking' : 'Product Benchmarking'}
             description={`${isAll ? 'All categories' : category} · ${view === 'supplier' ? `${inScope.length} suppliers` : `${productRows.length} products`}`}
-            actions={
-              <SegmentedControl
-                label="Benchmark view"
-                value={view}
-                onChange={setView}
-                items={[{ value: 'supplier', label: 'By supplier' }, { value: 'product', label: 'By product' }]}
-              />
-            }
           />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-subtle px-5 py-2.5">
             {view === 'supplier'
@@ -184,7 +177,7 @@ export default function Performance() {
                           </Td>
                           <Td className="text-ink-muted">{supplier.category}</Td>
                           <ScoreCells row={supplier} />
-                          <Td><Button size="xs" variant="link" onClick={() => openSupplierByName(supplier.name)}>View performance</Button></Td>
+                          <Td><Button size="xs" variant="link" onClick={() => openSupplierByName(supplier.name)}>View</Button></Td>
                         </Tr>
                         {open && supplier.products.map(product => (
                           <Tr key={`${supplier.name}-${product.name}`} className="bg-canvas/70">
@@ -209,7 +202,7 @@ export default function Performance() {
                       <Td><Button variant="inline" size="md" onClick={() => openSupplierByName(product.supplier)}>{product.supplier}</Button></Td>
                       <Td className="text-ink-muted">{product.category}</Td>
                       <ScoreCells row={product} />
-                      <Td><Button size="xs" variant="link" onClick={() => openSupplierByName(product.supplier)}>View performance</Button></Td>
+                      <Td><Button size="xs" variant="link" onClick={() => openSupplierByName(product.supplier)}>View</Button></Td>
                     </Tr>
                   ))}
                 </tbody>

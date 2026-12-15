@@ -15,16 +15,16 @@ export function Table({ children, minWidth, className }: { children: ReactNode; 
   );
 }
 
-export function Th({ children, className, align = 'left' }: { children?: ReactNode; className?: string; align?: 'left' | 'center' | 'right' }) {
+export function Th({ children, className, align = 'left', sort }: { children?: ReactNode; className?: string; align?: 'left' | 'center' | 'right'; sort?: 'ascending' | 'descending' }) {
   useT();
   return (
-    <th scope="col" className={cx('whitespace-nowrap border-b border-line bg-canvas px-3 py-2.5 text-micro font-semibold uppercase tracking-wide text-ink-muted', align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left', className)}>
+    <th scope="col" aria-sort={sort} className={cx('whitespace-nowrap border-b border-line bg-canvas px-3 py-2.5 text-micro font-semibold uppercase tracking-wide text-ink-muted', align === 'center' ? 'text-center' : align === 'right' ? 'text-right' : 'text-left', className)}>
       {children ? tx(children) : <span className="sr-only">{translate('Actions')}</span>}
     </th>
   );
 }
 
-export function HeadRow({ columns, leading }: { columns: string[]; leading?: ReactNode }) {
+export function HeadRow({ columns, leading, trailing }: { columns: string[]; leading?: ReactNode; trailing?: ReactNode }) {
   return (
     <thead>
       <tr>
@@ -32,6 +32,7 @@ export function HeadRow({ columns, leading }: { columns: string[]; leading?: Rea
         {columns.map((label, index) => (
           <Th key={`${label}-${index}`}>{label}</Th>
         ))}
+        {trailing}
       </tr>
     </thead>
   );

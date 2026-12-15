@@ -2,6 +2,73 @@ export type PerfScores = { score: number; delivery: number; quality: number; cos
 type ProductPerformance = PerfScores & { name: string };
 export type SupplierPerformance = PerfScores & { name: string; category: string; products: ProductPerformance[] };
 
+type SupplyMetric = { rate: number; passedCount: number; countedCount: number; score: number; maxScore: number };
+export type FailedGr = {
+  grNumber: string;
+  poNumber: string;
+  poLine: string;
+  dueDate: string;
+  receivedDate: string;
+  requiredQuantity: number;
+  receivedQuantity: number;
+  unit: string;
+  onTimeResult: 'Pass' | 'Late';
+  inFullResult: 'Pass' | 'Short';
+  otifResult: 'Pass' | 'Fail';
+};
+export type SupplyAssurance = {
+  supplierId: string;
+  period: string;
+  roundStatus: 'Round closed' | 'Round in progress';
+  score: number;
+  maxScore: number;
+  onTime: SupplyMetric;
+  inFull: SupplyMetric;
+  otif: SupplyMetric;
+  source: string;
+  totalGrCount: number;
+  failedGrCount: number;
+  failedGrs: FailedGr[];
+};
+
+// Planned source: EPOne GR Report supplies OT, IF, OTIF, rates, counts, scores and per-GR results.
+// Demo fixtures only; EPOne is not connected yet. The frontend displays these values without calculating them.
+const supplyAssurance: SupplyAssurance[] = [
+  {
+    supplierId: 'SUP-0012', period: 'Q3 2026', roundStatus: 'Round closed', score: 14.67, maxScore: 20,
+    onTime: { rate: 97.5, passedCount: 39, countedCount: 40, score: 4, maxScore: 5 },
+    inFull: { rate: 97.5, passedCount: 39, countedCount: 40, score: 4, maxScore: 5 },
+    otif: { rate: 95, passedCount: 38, countedCount: 40, score: 3, maxScore: 5 },
+    source: 'GR Report', totalGrCount: 40, failedGrCount: 2,
+    failedGrs: [
+      { grNumber: 'GR-019', poNumber: 'PO-450019', poLine: '10', dueDate: '2026-09-10', receivedDate: '2026-09-20', requiredQuantity: 100, receivedQuantity: 100, unit: 'pieces', onTimeResult: 'Late', inFullResult: 'Pass', otifResult: 'Fail' },
+      { grNumber: 'GR-032', poNumber: 'PO-450032', poLine: '10', dueDate: '2026-09-15', receivedDate: '2026-09-15', requiredQuantity: 100, receivedQuantity: 60, unit: 'pieces', onTimeResult: 'Pass', inFullResult: 'Short', otifResult: 'Fail' },
+    ],
+  },
+  {
+    supplierId: 'SUP-0067', period: 'Q3 2026', roundStatus: 'Round closed', score: 20, maxScore: 20,
+    onTime: { rate: 100, passedCount: 10, countedCount: 10, score: 5, maxScore: 5 },
+    inFull: { rate: 100, passedCount: 10, countedCount: 10, score: 5, maxScore: 5 },
+    otif: { rate: 100, passedCount: 10, countedCount: 10, score: 5, maxScore: 5 },
+    source: 'GR Report', totalGrCount: 10, failedGrCount: 0, failedGrs: [],
+  },
+];
+
+export const getSupplyAssurance = (supplierId: string): SupplyAssurance | undefined =>
+  supplyAssurance.find(result => result.supplierId === supplierId);
+
+export function uniqueFailedGrs(records: FailedGr[]): { rows: FailedGr[]; conflict?: string } {
+  const rows = new Map<string, FailedGr>();
+  for (const record of records) {
+    const previous = rows.get(record.grNumber);
+    if (previous && (Object.keys(record) as (keyof FailedGr)[]).some(key => record[key] !== previous[key])) {
+      return { rows: [], conflict: record.grNumber };
+    }
+    if (!previous) rows.set(record.grNumber, record);
+  }
+  return { rows: [...rows.values()] };
+}
+
 // Product scores average to the supplier score, so both views stay consistent.
 export const performanceSuppliers: SupplierPerformance[] = [
   { name: 'PrimeParts Co.', category: 'Mechanical', score: 94, delivery: 96, quality: 93, cost: 91, resp: 95, products: [

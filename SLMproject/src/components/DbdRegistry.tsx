@@ -1,7 +1,7 @@
 import { dbdSource, type DbdRecord } from '../data/dbd';
 import { Badge, Eyebrow, HeadRow, Table, TableContainer, Td, Tr, cx, type Tone } from './ui';
 
-const date = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export const date = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const baht = (value: number) => `฿${value.toLocaleString('en-US')}`;
 const compact = (value: number) => {
   const abs = Math.abs(value);
@@ -84,7 +84,7 @@ export default function DbdRegistry({ record }: { record?: DbdRecord }) {
         </TableContainer>
       </section>
 
-      <p className="text-caption text-ink-muted">Source: {dbdSource}. Mock data for the prototype · last updated {date(record.updatedOn)}.</p>
+      <p className="text-caption text-ink-muted">Source: {dbdSource}. Mock data for the prototype.</p>
     </div>
   );
 }
